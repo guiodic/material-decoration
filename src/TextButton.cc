@@ -58,7 +58,10 @@ void TextButton::paintIcon(QPainter *painter, const QRectF &iconRect, const Pixe
 
     const bool isAltPressed = deco->window()->isActive() && AltKeyMonitor::instance()->isAltPressed();
     const Qt::TextFlag mnemonicFlag = isAltPressed ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
-    painter->drawText(snappedRect, mnemonicFlag | Qt::AlignCenter | Qt::TextSingleLine, m_text); 
+    // Keep fractional positioning in the transform, outside Qt's text layout.
+    painter->translate(snappedRect.topLeft());
+    const QRectF textRect(QPointF(), snappedRect.size());
+    painter->drawText(textRect, mnemonicFlag | Qt::AlignCenter | Qt::TextSingleLine, m_text);
 }
 
 QSizeF TextButton::getTextSize() const
