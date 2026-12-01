@@ -1324,7 +1324,7 @@ QFont Decoration::menuFont() const
 qreal Decoration::getMenuTextWidth(const QString &text, bool showMnemonic) const
 {
     const QFontMetricsF fontMetrics(menuFont());
-    const int flags = showMnemonic ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
+    const int flags = Qt::TextSingleLine | (showMnemonic ? Qt::TextShowMnemonic : Qt::TextHideMnemonic);
     // Use an unconstrained bounding rect to get the ideal width.
     const QRectF boundingRect = fontMetrics.boundingRect(QRectF(), flags, text);
     const qreal scale = window()->nextScale();
