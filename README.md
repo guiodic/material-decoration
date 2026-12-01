@@ -32,11 +32,17 @@ Note: if you configure the decoration to use `Opacity` < 100%, [Better Blur effe
 
 Pressing and holding the **Close** button will minimize the window to the traybar if the [kwin-minimize2tray](https://github.com/luisbocanegra/kwin-minimize2tray) script is present and enabled ([AUR package](https://aur.archlinux.org/packages/kwin-minimize2tray-git)).
 
-On Plasma 6.6, pressing and holding the **Minimize** button, will minimize ALL windows but the active one, on Plasma 6.6 Wayland.
+On Plasma 6.6 Wayland, pressing and holding the **Minimize** button, will minimize ALL windows but the active one on the active screen.
 
-This requires the `MinimizeAll` script (please enable it in System Settings).
+When other windows are on monitors separate from the active window, `minimizeAllOthersActiveScreen` targets other windows on the active screen, so windows on different monitors (may) remain open.
+
+This requires the KDE Plasma 6.6 built-in Kwin shortcut action `MinimizeAll` script (please enable it in `System Settings` `KWin Scripts`).
 
 For X11, please copy the directory `/usr/share/kwin-wayland/scripts/minimizeall` to `/usr/share/kwin-x11/scripts/minimizeall`.
+
+There may exist platform limitations, like not being able to reliably query global window focus across separate processes; and compositor policies may restrict or ignore programmatic minimization requests.
+
+There may also exist system-wide vs. app-wide limitations. Qt's window lists (`topLevelWidgets()` and `topLevelWindows()`) only see windows belonging to your own application; minimizing windows from other applications requires native OS APIs.
 
 ### Tiling layout popup
 
@@ -55,15 +61,11 @@ loads the companion script.
 
 ### Mnemonics
 
-When you press `Alt`, the widget displays the keyboard shortcuts for opening
-menus, just like in traditional menu bars. For example, pressing `Alt+F` opens
-the `File` menu.
+When you press `Alt`, the widget displays the keyboard shortcuts for opening menus, just like in traditional menu bars. For example, pressing `Alt+F` opens the `File` menu.
 
 ![Mnemonics](data/Mnemonics.png)
 
-Limitations: due to the way the Qt toolkit works, you may need to press the key
-combination (usually `Alt+F`) twice if there is already an element (like a
-button) in the application interface associated with that shortcut.
+Limitations: due to the way the Qt toolkit works, you may need to press the key combination (usually `Alt+F`) twice if there is already an element (like a button) in the application interface associated with that shortcut.
 
 ## Restore Window position
 
@@ -82,35 +84,19 @@ The window management settings are stored in `$XDG_STATE_HOME/material-window-st
 
 ## Installation
 
+Pre-built software packages:
+
 ### Ubuntu
 
-You can find the Ubuntu deb package in the latest
-[release page](https://github.com/guiodic/material-decoration/releases/latest).
+You can find the Ubuntu deb package in the latest [release page](https://github.com/guiodic/material-decoration/releases/latest).
 
 ### Fedora
 
 The package is in [Terra repository](https://terrapkg.com/).
 
-```sh
-sudo dnf install gcc-c++ make cmake extra-cmake-modules gettext git \
-  qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel kdecoration-devel \
-  kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcoreaddons-devel \
-  kf6-kguiaddons-devel kf6-ki18n-devel kf6-kiconthemes-devel \
-  kf6-kcmutils-devel kf6-kservice-devel kf6-kwidgetsaddons-devel \
-  kf6-kwindowsystem-devel libX11-devel libxcb-devel vulkan-headers
-```
-
-Optional, for Wayland Alt monitoring:
-
-```sh
-sudo dnf install wayland-devel plasma-wayland-protocols
-```
-
 ### Arch and derivatives
 
-Please install the AUR package
-[material-kwin-decoration-git](https://aur.archlinux.org/packages/material-kwin-decoration-git)
-.
+Please install the AUR package [material-kwin-decoration-git](https://aur.archlinux.org/packages/material-kwin-decoration-git).
 
 A pre-built package is present in [chaotic-aur](https://aur.chaotic.cx/).
 
@@ -119,12 +105,10 @@ A pre-built package is present in [chaotic-aur](https://aur.chaotic.cx/).
 Requires a C++20 compiler, CMake, extra-cmake-modules, Qt 6, KDE Frameworks 6
 and KDecoration3.
 
-Optional: `libwayland` development files, `wayland-scanner` and `
-plasma-wayland-protocols` ≥ 1.15 enable showing menu mnemonics while holding `Alt`
-on Wayland. Without them, menu shortcuts still work. These optional packages
-are not needed with `\-DFORCE_X11=ON`.
+Optional: `libwayland` development files, `wayland-scanner` and `plasma-wayland-protocols` ≥ 1.15 enable showing menu mnemonics while holding `Alt` on Wayland.
+Without them, menu shortcuts still work. These optional packages are not needed with `\-DFORCE_X11=ON`.
 
-### Debian / Ubuntu
+### Debian / Ubuntu build
 
 Use a release that provides KDecoration3 and the Plasma version supported by
 this branch.
@@ -144,6 +128,23 @@ Optional, for Wayland Alt monitoring:
 sudo apt install libwayland-dev libwayland-bin plasma-wayland-protocols
 ```
 
+### Fedora build
+
+```sh
+sudo dnf install gcc-c++ make cmake extra-cmake-modules gettext git \
+  qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel kdecoration-devel \
+  kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcoreaddons-devel \
+  kf6-kguiaddons-devel kf6-ki18n-devel kf6-kiconthemes-devel \
+  kf6-kcmutils-devel kf6-kservice-devel kf6-kwidgetsaddons-devel \
+  kf6-kwindowsystem-devel libX11-devel libxcb-devel vulkan-headers
+```
+
+Optional, for Wayland Alt monitoring:
+
+```sh
+sudo dnf install wayland-devel plasma-wayland-protocols
+```
+
 ### Compile and install
 
 ```sh
@@ -155,9 +156,6 @@ cmake --build build -j$(nproc)
 sudo cmake --install build
 ```
 
-NOTE 1: the master branch is aligned with the latest Plasma version, but it is
-compatible with Plasma 6.5+. For earlier ones, see the other (ummantained)
-branches.
+NOTE 1: The master branch is aligned with the latest Plasma version, but it is compatible with Plasma 6.5+. For earlier ones, see the other (unmaintained) branches.
 
-NOTE 2: After 5 August 2026 the Decoration Id changed, please select again
-Material in Systemsettings, if needed.
+NOTE 2: After 5 August 2026 the Decoration ID changed, please select again `Material` in KDE Plasma `System Settings` `Window Decorations`, if needed.
