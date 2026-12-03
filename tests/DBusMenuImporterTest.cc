@@ -509,26 +509,35 @@ private slots:
         QVERIFY(deliver(importer, parentId, valid));
         QCOMPARE(menu->actions(), original);
     }
+    void proxySubmenuUsesReferencedRootId_data()
+    {
+        QTest::addColumn<int>("notificationId");
+        QTest::addColumn<int>("firstChildId");
+        QTest::newRow("submenu-root") << 1000000 << 1000001;
+        QTest::newRow("flattened-section") << 1001000 << 1001001;
+    }
     void proxySubmenuUsesReferencedRootId()
     {
+        QFETCH(int, notificationId);
+        QFETCH(int, firstChildId);
         // gmenudbusmenuproxy resolves entry 1 to submenu 1000000.
         service.returnedRootIds[1] = 1000000;
-        service.customLayouts[1] = {1000001, 1000002};
+        service.customLayouts[1] = {firstChildId, firstChildId + 1};
         DBusMenuImporter importer(service.bus.baseService(), "/Menu");
         QTRY_COMPARE(importer.menu()->actions().size(), 2);
         auto *entry = importer.actionForId(1);
         auto *menu = entry->menu();
         importer.updateMenu(menu);
         QTRY_COMPARE(menu->actions().size(), 2);
-        QCOMPARE(menu->actions(), (QList<QAction *>{importer.actionForId(1000001), importer.actionForId(1000002)}));
+        QCOMPARE(menu->actions(), (QList<QAction *>{importer.actionForId(firstChildId), importer.actionForId(firstChildId + 1)}));
         QVERIFY(!importer.actionForId(1000000));
         menu->actions().first()->trigger();
-        QTRY_COMPARE(service.clicked, QList<int>{1000001});
+        QTRY_COMPARE(service.clicked, QList<int>{firstChildId});
         QSignalSpy updated(&importer, &DBusMenuImporter::menuUpdated);
-        service.customLayouts[1].append(1000003);
-        service.layoutUpdated(1000000);
+        service.customLayouts[1].append(firstChildId + 2);
+        service.layoutUpdated(notificationId);
         QTRY_COMPARE(menu->actions().size(), 3);
-        QCOMPARE(updated.size(), 1);
+        QTRY_COMPARE(updated.size(), notificationId == 1000000 ? 1 : 2);
         QCOMPARE(importer.actionForId(1), entry);
         QCOMPARE(entry->menu(), menu);
     }

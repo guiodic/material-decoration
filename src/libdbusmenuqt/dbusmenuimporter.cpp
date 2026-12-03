@@ -338,13 +338,19 @@ void DBusMenuImporter::slotLayoutUpdated(uint revision, int parentId)
 {
     Q_UNUSED(revision)
     QSet<int> ids{parentId};
+    QSet<int> loadedMenus;
+    if (d->m_menu && d->m_menu->property(DBUSMENU_PROPERTY_ROOT_ID).isValid()) loadedMenus.insert(0);
     // Referenced GMenu roots are not actions; resolve them through live menus.
     for (auto it = d->m_actionForId.cbegin(); it != d->m_actionForId.cend(); ++it) {
         QMenu *menu = it.value()->menu();
-        if (menu && menu->property(DBUSMENU_PROPERTY_ROOT_ID) == QVariant(parentId)) {
+        if (!menu || !menu->property(DBUSMENU_PROPERTY_ROOT_ID).isValid()) continue;
+        loadedMenus.insert(it.key());
+        if (menu->property(DBUSMENU_PROPERTY_ROOT_ID) == QVariant(parentId)) {
             ids.insert(it.key());
         }
     }
+    // Flattened GMenu sections have no corresponding action or returned root.
+    if (ids.size() == 1 && !d->menuForId(parentId)) ids.unite(loadedMenus);
     for (int id : std::as_const(ids)) {
         if (QMenu *menu = d->menuForId(id)) {
             menu->setProperty(DBUSMENU_PROPERTY_GENERATION, menu->property(DBUSMENU_PROPERTY_GENERATION).toULongLong() + 1);
