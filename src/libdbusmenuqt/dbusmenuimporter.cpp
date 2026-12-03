@@ -496,11 +496,8 @@ void DBusMenuImporter::slotGetLayoutFinished(QDBusPendingCallWatcher *watcher)
         return;
     }
 
-    if (rootItem.id != parentId) {
-        qCWarning(DBUSMENUQT) << "Ignoring menu layout with root ID" << rootItem.id << "for" << parentId;
-        Q_EMIT menuUpdated(menu);
-        return;
-    }
+    // The request identifies the target menu. KDE's GMenu proxy may return
+    // the referenced submenu's root ID instead of the requested entry's ID.
 
     int childCount = rootItem.children.count();
     if (childCount > MAX_ACTIONS_PER_MENU) {
