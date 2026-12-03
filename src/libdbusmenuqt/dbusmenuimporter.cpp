@@ -39,6 +39,7 @@
 #include "dbusmenu_interface.h"
 
 static constexpr auto DBUSMENU_PROPERTY_ID = "_dbusmenu_id";
+static constexpr auto DBUSMENU_PROPERTY_ROOT_ID = "_dbusmenu_root_id";
 static constexpr auto DBUSMENU_PROPERTY_LABEL = "_dbusmenu_label";
 static constexpr auto DBUSMENU_PROPERTY_ICON_NAME = "_dbusmenu_icon_name";
 static constexpr auto DBUSMENU_PROPERTY_ICON_DATA_HASH = "_dbusmenu_icon_data_hash";
@@ -336,11 +337,27 @@ DBusMenuImporter::~DBusMenuImporter()
 void DBusMenuImporter::slotLayoutUpdated(uint revision, int parentId)
 {
     Q_UNUSED(revision)
-    if (QMenu *menu = d->menuForId(parentId)) {
-        menu->setProperty(DBUSMENU_PROPERTY_GENERATION, menu->property(DBUSMENU_PROPERTY_GENERATION).toULongLong() + 1);
-        menu->setProperty(DBUSMENU_PROPERTY_PENDING, false);
+    QSet<int> ids{parentId};
+    QSet<int> loadedMenus;
+    if (d->m_menu && d->m_menu->property(DBUSMENU_PROPERTY_ROOT_ID).isValid()) loadedMenus.insert(0);
+    // Referenced GMenu roots are not actions; resolve them through live menus.
+    for (auto it = d->m_actionForId.cbegin(); it != d->m_actionForId.cend(); ++it) {
+        QMenu *menu = it.value()->menu();
+        if (!menu || !menu->property(DBUSMENU_PROPERTY_ROOT_ID).isValid()) continue;
+        loadedMenus.insert(it.key());
+        if (menu->property(DBUSMENU_PROPERTY_ROOT_ID) == QVariant(parentId)) {
+            ids.insert(it.key());
+        }
     }
-    d->m_pendingLayoutUpdates << parentId;
+    // Flattened GMenu sections have no corresponding action or returned root.
+    if (ids.size() == 1 && !d->menuForId(parentId)) ids.unite(loadedMenus);
+    for (int id : std::as_const(ids)) {
+        if (QMenu *menu = d->menuForId(id)) {
+            menu->setProperty(DBUSMENU_PROPERTY_GENERATION, menu->property(DBUSMENU_PROPERTY_GENERATION).toULongLong() + 1);
+            menu->setProperty(DBUSMENU_PROPERTY_PENDING, false);
+        }
+    }
+    d->m_pendingLayoutUpdates.unite(ids);
     if (!d->m_pendingLayoutUpdateTimer.isActive()) {
         d->m_pendingLayoutUpdateTimer.start();
     }
@@ -496,11 +513,14 @@ void DBusMenuImporter::slotGetLayoutFinished(QDBusPendingCallWatcher *watcher)
         return;
     }
 
-    if (rootItem.id != parentId) {
-        qCWarning(DBUSMENUQT) << "Ignoring menu layout with root ID" << rootItem.id << "for" << parentId;
+    if (parentId == 0 && rootItem.id != 0) {
+        qCWarning(DBUSMENUQT) << "Ignoring root menu layout with nonzero root ID" << rootItem.id;
         Q_EMIT menuUpdated(menu);
         return;
     }
+
+    // The request identifies the target menu. KDE's GMenu proxy may return
+    // the referenced submenu's root ID instead of the requested entry's ID.
 
     int childCount = rootItem.children.count();
     if (childCount > MAX_ACTIONS_PER_MENU) {
@@ -525,7 +545,7 @@ void DBusMenuImporter::slotGetLayoutFinished(QDBusPendingCallWatcher *watcher)
                 }
             }
         }
-        if (newIds.contains(id) || id == 0 || id == parentId || createsCycle) {
+        if (newIds.contains(id) || id == 0 || id == parentId || id == rootItem.id || createsCycle) {
             qCWarning(DBUSMENUQT) << "Ignoring invalid menu layout for" << parentId << "with child ID" << id;
             Q_EMIT menuUpdated(menu);
             return;
@@ -533,6 +553,7 @@ void DBusMenuImporter::slotGetLayoutFinished(QDBusPendingCallWatcher *watcher)
         newIds.insert(id);
     }
 
+    menu->setProperty(DBUSMENU_PROPERTY_ROOT_ID, rootItem.id);
     menu->setUpdatesEnabled(false);
 
     const auto actionIdentity = [](const QAction *action) {

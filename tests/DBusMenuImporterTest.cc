@@ -33,6 +33,7 @@ public:
     bool renameNestedAction = false;
     QMap<int, QList<int>> customLayouts;
     QMap<int, uint> menuRevisions;
+    QMap<int, int> returnedRootIds;
     bool kdeTitle = false;
     int disabledId = -1;
     QVariantMap actionProperties;
@@ -79,7 +80,9 @@ public:
             const int id = message.arguments().at(0).toInt();
             const int depth = message.arguments().at(1).toInt();
             layouts.append({id, depth});
-            const QVariantList result{QVariant::fromValue(menuRevisions.value(id, 1)), QVariant::fromValue(tree(id, depth))};
+            auto layout = tree(id, depth);
+            layout.id = returnedRootIds.value(id, id);
+            const QVariantList result{QVariant::fromValue(menuRevisions.value(id, 1)), QVariant::fromValue(layout)};
             if (depth < 0) {
                 treeProperties = message.arguments().at(2).toStringList();
                 if (removeAfterTree) missingNested = true;
@@ -97,6 +100,12 @@ public:
     {
         auto message = QDBusMessage::createSignal("/Menu", "com.canonical.dbusmenu", "ItemActivationRequested");
         message << id << uint(0);
+        bus.send(message);
+    }
+    void layoutUpdated(int id)
+    {
+        auto message = QDBusMessage::createSignal("/Menu", "com.canonical.dbusmenu", "LayoutUpdated");
+        message << uint(2) << id;
         bus.send(message);
     }
     void propertiesUpdated(const DBusMenuItemList &updated, const DBusMenuItemKeysList &removed = {})
@@ -177,6 +186,7 @@ private slots:
         service.actionProperties.clear();
         service.customLayouts.clear();
         service.menuRevisions.clear();
+        service.returnedRootIds.clear();
         service.layouts.clear();
         service.actionLabel = QStringLiteral("_Save");
         service.emptyRoot = false;
@@ -499,21 +509,60 @@ private slots:
         QVERIFY(deliver(importer, parentId, valid));
         QCOMPARE(menu->actions(), original);
     }
-    void mismatchedRootPreservesLayout()
+    void proxySubmenuUsesReferencedRootId_data()
     {
+        QTest::addColumn<int>("notificationId");
+        QTest::addColumn<int>("firstChildId");
+        QTest::newRow("submenu-root") << 1000000 << 1000001;
+        QTest::newRow("flattened-section") << 1001000 << 1001001;
+    }
+    void proxySubmenuUsesReferencedRootId()
+    {
+        QFETCH(int, notificationId);
+        QFETCH(int, firstChildId);
+        // gmenudbusmenuproxy resolves entry 1 to submenu 1000000.
+        service.returnedRootIds[1] = 1000000;
+        service.customLayouts[1] = {firstChildId, firstChildId + 1};
+        DBusMenuImporter importer(service.bus.baseService(), "/Menu");
+        QTRY_COMPARE(importer.menu()->actions().size(), 2);
+        auto *entry = importer.actionForId(1);
+        auto *menu = entry->menu();
+        importer.updateMenu(menu);
+        QTRY_COMPARE(menu->actions().size(), 2);
+        QCOMPARE(menu->actions(), (QList<QAction *>{importer.actionForId(firstChildId), importer.actionForId(firstChildId + 1)}));
+        QVERIFY(!importer.actionForId(1000000));
+        menu->actions().first()->trigger();
+        QTRY_COMPARE(service.clicked, QList<int>{firstChildId});
+        QSignalSpy updated(&importer, &DBusMenuImporter::menuUpdated);
+        service.customLayouts[1].append(firstChildId + 2);
+        service.layoutUpdated(notificationId);
+        QTRY_COMPARE(menu->actions().size(), 3);
+        QTRY_COMPARE(updated.size(), notificationId == 1000000 ? 1 : 2);
+        QCOMPARE(importer.actionForId(1), entry);
+        QCOMPARE(entry->menu(), menu);
+    }
+    void invalidProxyRootsPreserveLayout_data()
+    {
+        QTest::addColumn<int>("parentId");
+        QTest::newRow("nonzero-main-root") << 0;
+        QTest::newRow("child-is-referenced-root") << 1;
+    }
+    void invalidProxyRootsPreserveLayout()
+    {
+        QFETCH(int, parentId);
         const auto root = fetchLayout(0);
-        const auto valid = fetchLayout(1);
-        const auto wrongRoot = fetchLayout(7);
+        const auto submenu = fetchLayout(1);
+        service.returnedRootIds[parentId] = 1000000;
+        if (parentId == 1) service.customLayouts[1] = {1000000};
+        const auto invalid = fetchLayout(parentId);
         DBusMenuImporter importer(service.bus.baseService(), "/Menu");
         QVERIFY(deliver(importer, 0, root));
-        QVERIFY(deliver(importer, 1, valid));
-        auto *menu = importer.actionForId(1)->menu();
+        QVERIFY(deliver(importer, 1, submenu));
+        auto *menu = parentId == 0 ? importer.menu() : importer.actionForId(1)->menu();
         const auto original = menu->actions();
-        QVERIFY(deliver(importer, 1, wrongRoot));
+        QVERIFY(deliver(importer, parentId, invalid));
         QCOMPARE(menu->actions(), original);
-        QVERIFY(!importer.actionForId(8));
-        QVERIFY(deliver(importer, 1, valid));
-        QCOMPARE(menu->actions(), original);
+        QVERIFY(!importer.actionForId(1000000));
     }
     void kdeTitlePreservesInitialProperties()
     {
