@@ -102,6 +102,12 @@ public:
         message << id << uint(0);
         bus.send(message);
     }
+    void layoutUpdated(int id)
+    {
+        auto message = QDBusMessage::createSignal("/Menu", "com.canonical.dbusmenu", "LayoutUpdated");
+        message << uint(2) << id;
+        bus.send(message);
+    }
     void propertiesUpdated(const DBusMenuItemList &updated, const DBusMenuItemKeysList &removed = {})
     {
         auto message = QDBusMessage::createSignal("/Menu", "com.canonical.dbusmenu", "ItemsPropertiesUpdated");
@@ -519,11 +525,35 @@ private slots:
         menu->actions().first()->trigger();
         QTRY_COMPARE(service.clicked, QList<int>{1000001});
         QSignalSpy updated(&importer, &DBusMenuImporter::menuUpdated);
-        importer.updateMenu(menu);
-        QTRY_COMPARE(updated.size(), 1);
-        QCOMPARE(menu->actions().size(), 2);
+        service.customLayouts[1].append(1000003);
+        service.layoutUpdated(1000000);
+        QTRY_COMPARE(menu->actions().size(), 3);
+        QCOMPARE(updated.size(), 1);
         QCOMPARE(importer.actionForId(1), entry);
         QCOMPARE(entry->menu(), menu);
+    }
+    void invalidProxyRootsPreserveLayout_data()
+    {
+        QTest::addColumn<int>("parentId");
+        QTest::newRow("nonzero-main-root") << 0;
+        QTest::newRow("child-is-referenced-root") << 1;
+    }
+    void invalidProxyRootsPreserveLayout()
+    {
+        QFETCH(int, parentId);
+        const auto root = fetchLayout(0);
+        const auto submenu = fetchLayout(1);
+        service.returnedRootIds[parentId] = 1000000;
+        if (parentId == 1) service.customLayouts[1] = {1000000};
+        const auto invalid = fetchLayout(parentId);
+        DBusMenuImporter importer(service.bus.baseService(), "/Menu");
+        QVERIFY(deliver(importer, 0, root));
+        QVERIFY(deliver(importer, 1, submenu));
+        auto *menu = parentId == 0 ? importer.menu() : importer.actionForId(1)->menu();
+        const auto original = menu->actions();
+        QVERIFY(deliver(importer, parentId, invalid));
+        QCOMPARE(menu->actions(), original);
+        QVERIFY(!importer.actionForId(1000000));
     }
     void kdeTitlePreservesInitialProperties()
     {
