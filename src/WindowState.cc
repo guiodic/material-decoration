@@ -22,6 +22,7 @@
 #include <QSet>
 #include <QTimer>
 #include <cmath>
+#include <kconfig_version.h>
 
 namespace KWin { class Tile; }
 Q_DECLARE_OPAQUE_POINTER(KWin::Tile *)
@@ -186,6 +187,16 @@ QString applicationId(const QObject *window)
     return app.isEmpty() ? window->property("resourceClass").toString() : app;
 }
 
+// KConfig::sync() is deprecated since KF 6.33 and the build uses -Werror.
+static bool syncConfig(const KSharedConfig::Ptr &config)
+{
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    return config->syncNow();
+#else
+    return config->sync();
+#endif
+}
+
 KSharedConfig::Ptr stateConfig()
 {
     return KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
@@ -243,7 +254,7 @@ bool writeWindowState(const QString &key, const QVariantMap &state, const QStrin
     const auto config = stateConfig();
     auto group = KConfigGroup(config, key).group(QStringLiteral("Configurations")).group(scope);
     group.writeEntry("State", QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact));
-    return !sync || config->sync();
+    return !sync || syncConfig(config);
 }
 
 bool snapshotWindowStates(const QString &scope, const QVariantMap &outputOrigins)
@@ -252,7 +263,7 @@ bool snapshotWindowStates(const QString &scope, const QVariantMap &outputOrigins
     // Keep the shared config alive until every direct snapshot handler finishes.
     const auto config = stateConfig();
     Q_EMIT WindowStateScope::self()->snapshotRequested(scope, outputOrigins);
-    return config->sync();
+    return syncConfig(config);
 }
 
 class WindowStateController : public QObject
