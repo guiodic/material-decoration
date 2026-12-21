@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ExceptionList.h"
+#include "KConfigSync.h"
 #include "SettingsProvider.h"
 
 #include <KConfigGroup>
@@ -59,7 +60,7 @@ private slots:
         QVERIFY(directory.isValid());
         auto config = KSharedConfig::openConfig(directory.filePath(QStringLiteral("exceptionsrc")), KConfig::SimpleConfig);
         config->group(QStringLiteral("Windeco Exception 0")).writeEntry("ExceptionPattern", "test-window");
-        config->sync();
+        MaterialTest::syncConfig(config);
         Material::ExceptionList loaded;
         loaded.readConfig(config);
         QCOMPARE(loaded.exceptions().size(), 1);
