@@ -198,20 +198,20 @@ private slots:
             else plugins.deleteEntry("rememberwindowpositionsEnabled");
             if (originalPreference.isValid()) windeco.writeEntry("RememberWindowState", originalPreference);
             else windeco.deleteEntry("RememberWindowState");
-            kwin->sync();
-            material->sync();
+            MaterialTest::syncConfig(kwin);
+            MaterialTest::syncConfig(material);
         });
         for (bool preference : {false, true}) {
             plugins.writeEntry("rememberwindowpositionsEnabled", false);
-            kwin->sync();
+            MaterialTest::syncConfig(kwin);
             windeco.writeEntry("RememberWindowState", preference);
-            material->sync();
+            MaterialTest::syncConfig(material);
             Material::SettingsProvider provider;
             QCOMPARE(provider.internalSettings("ConflictTest")->rememberWindowState(), preference);
             for (bool enabled : {true, false, true, false}) {
                 if (enabled) plugins.writeEntry("rememberwindowpositionsEnabled", true);
                 else plugins.deleteEntry("rememberwindowpositionsEnabled");
-                kwin->sync(); // Same atomic KConfig save used by the KWin Scripts KCM.
+                MaterialTest::syncConfig(kwin); // Same atomic KConfig save used by the KWin Scripts KCM.
                 QTRY_COMPARE(provider.rememberWindowPositionsEnabled(), enabled);
                 const auto settings = provider.internalSettings("ConflictTest");
                 QCOMPARE(settings->rememberWindowState(), preference && !enabled);
@@ -1539,10 +1539,10 @@ private slots:
         const auto restore = qScopeGuard([&] {
             if (original.isValid()) plugins.writeEntry("rememberwindowpositionsEnabled", original);
             else plugins.deleteEntry("rememberwindowpositionsEnabled");
-            kwin->sync();
+            MaterialTest::syncConfig(kwin);
         });
         plugins.writeEntry("rememberwindowpositionsEnabled", false);
-        kwin->sync();
+        MaterialTest::syncConfig(kwin);
         auto *provider = Material::SettingsProvider::self();
         provider->reconfigure();
         QScopedValueRollback available(immediateAvailable, true);
@@ -1558,7 +1558,7 @@ private slots:
         window.map();
         decoration.reset();
         plugins.writeEntry("rememberwindowpositionsEnabled", blocked);
-        kwin->sync();
+        MaterialTest::syncConfig(kwin);
         QTRY_COMPARE(provider->rememberWindowPositionsEnabled(), blocked);
         window.setProperty("frameGeometry", QRectF(120, 150, 900, 700));
         if (snapshot) QVERIFY(Material::snapshotWindowStates(scope, {}));
@@ -1568,7 +1568,7 @@ private slots:
         else QCOMPARE(after.value("position").toMap().value("x").toDouble(), 120);
         if (blocked && snapshot) {
             plugins.writeEntry("rememberwindowpositionsEnabled", false);
-            kwin->sync();
+            MaterialTest::syncConfig(kwin);
             QTRY_VERIFY(!provider->rememberWindowPositionsEnabled());
             window.close();
             QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toDouble(), 120);
