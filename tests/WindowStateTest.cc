@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "WindowState.h"
+#include "KConfigSync.h"
 #include "WindowStateScope.h"
 #include "TilingController.h"
 #include "InternalSettings.h"
@@ -910,7 +911,7 @@ private slots:
             auto state = current;
             state.insert("version", version);
             group.writeEntry("State", QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact));
-            QVERIFY(config->sync());
+            QVERIFY(MaterialTest::syncConfig(config));
             QVERIFY(Material::readWindowState(key, currentScope()).isEmpty());
             QVERIFY(!Material::writeWindowState(key, state, currentScope()));
         }
@@ -1816,7 +1817,7 @@ private slots:
     }
     void snapshotBatchesWindowsAndCloseStillSyncs() {
         const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         const auto scope = currentScope();
         KWin::WaylandWindow windows[3];
         MaterialTest::Bridge bridges[3];
