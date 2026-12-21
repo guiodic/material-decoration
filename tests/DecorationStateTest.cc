@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DecorationTestBackend.h"
+#include "KConfigSync.h"
 
 #include <array>
 
@@ -101,7 +102,7 @@ private slots:
     {
         auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
         config->deleteGroup(QStringLiteral("Windeco"));
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
     }
 
     void inactiveTilingAccess_data()
@@ -126,7 +127,7 @@ private slots:
         group.writeEntry("LongPressEnabled", longPress);
         group.writeEntry("TilingPopupHoverEnabled", hoverPopup);
         group.writeEntry("TilingPopupHoverDelay", 500);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
 
         QObject scripting;
         auto bus = QDBusConnection::sessionBus();
@@ -191,7 +192,7 @@ private slots:
         exception.writeEntry("ExceptionType", 0);
         exception.writeEntry("Mask", 1 << 4); // SquareCorners
         exception.writeEntry("SquareCorners", true);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
 
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
@@ -244,15 +245,15 @@ private slots:
         QVERIFY(decoration->currentState()->borderRadius() == rounded);
         QCOMPARE(decoration->shadow(), shadow);
         group.writeEntry("CornerRadius", radius == 16 ? 6 : 16);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         Q_EMIT decoration->settings()->reconfigured();
         QVERIFY(decoration->shadow() != shadow);
         group.writeEntry("CornerRadius", radius);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         Q_EMIT decoration->settings()->reconfigured();
         QCOMPARE(decoration->shadow(), shadow);
         config->deleteGroup(QStringLiteral("Windeco Exception 0"));
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
     }
 
     void shadowScreenEdges_data()
@@ -275,7 +276,7 @@ private slots:
         auto group = config->group(QStringLiteral("Windeco"));
         group.writeEntry("ShadowSize", 2);
         group.writeEntry("SquareCornersTiled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
         QVERIFY(decoration);
@@ -347,7 +348,7 @@ private slots:
         group.writeEntry("ShadowSize", 2);
         group.writeEntry("CornerRadius", radius);
         group.writeEntry("SquareCornersTiled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
         QVERIFY(decoration);
@@ -375,7 +376,7 @@ private slots:
     {
         auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
         config->group(QStringLiteral("Windeco")).writeEntry("ShadowSize", 2);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
         QVERIFY(decoration);
@@ -413,7 +414,7 @@ private slots:
         const auto select = [&](int variant, int preset = 2) {
             group.writeEntry("ShadowSize", preset);
             group.writeEntry("ShadowColor", QColor(40 + variant, 50, 60));
-            QVERIFY(config->sync());
+            QVERIFY(MaterialTest::syncConfig(config));
             Q_EMIT decoration->settings()->reconfigured();
         };
         std::array<std::shared_ptr<KDecoration3::DecorationShadow>, 8> shadows;
@@ -458,7 +459,7 @@ private slots:
         QFETCH(int, mask);
         auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
         config->group(QStringLiteral("Windeco")).writeEntry("ShadowSize", 2);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge realBridge;
         auto real = create(realBridge);
         QVERIFY(real);
@@ -580,7 +581,7 @@ private slots:
         QFETCH(bool, gtk);
         auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
         config->group(QStringLiteral("Windeco")).writeEntry("AnimationsEnabled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
 
         const auto oldName = QCoreApplication::applicationName();
         const auto oldDirection = QApplication::layoutDirection();
@@ -730,7 +731,7 @@ private slots:
         group.writeEntry("MenuAlwaysShow", true);
         group.writeEntry("SearchEnabled", false);
         group.writeEntry("AnimationsEnabled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
         QVERIFY(decoration);
@@ -784,7 +785,7 @@ private slots:
 
         // The overflow button must still react to real menu-layout changes.
         group.writeEntry("HamburgerMenu", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         Q_EMIT decoration->settings()->reconfigured();
         const auto resizeWindow = [&](qreal width) {
             bridge.client->windowSize.setWidth(width);
@@ -816,7 +817,7 @@ private slots:
         settings.writeEntry("MenuAlwaysShow", true);
         settings.writeEntry("SearchEnabled", false);
         settings.writeEntry("AnimationsEnabled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
         QVERIFY(decoration);
@@ -851,7 +852,7 @@ private slots:
             hidden = true;
             if (scenario == 2) {
                 settings.writeEntry("HamburgerMenu", false);
-                QVERIFY(config->sync());
+                QVERIFY(MaterialTest::syncConfig(config));
                 Q_EMIT decoration->settings()->reconfigured();
                 QVERIFY(!buttons->property("overflowing").toBool());
             } else if (scenario == 0) {
@@ -922,7 +923,7 @@ private slots:
         auto group = config->group(QStringLiteral("Windeco"));
         group.writeEntry("CornerRadius", 16);
         group.writeEntry("AnimationsEnabled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         MaterialTest::Bridge bridge;
         auto decoration = create(bridge);
         QVERIFY(decoration);
@@ -1005,7 +1006,7 @@ private slots:
         const auto setting = [&](const char *key, const QVariant &value) {
             auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
             config->group(QStringLiteral("Windeco")).writeEntry(key, value);
-            QVERIFY(config->sync());
+            QVERIFY(MaterialTest::syncConfig(config));
             Q_EMIT decoration->settings()->reconfigured();
         };
         apply();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DecorationTestBackend.h"
+#include "KConfigSync.h"
 
 #include <KConfigGroup>
 #include <KDecoration3/DecorationSettings>
@@ -58,7 +59,7 @@ private slots:
         group.writeEntry("ActiveBorderUsesAccent", borderAccent);
         group.writeEntry("ActiveBorderColor", QColor("#cc3344"));
         group.writeEntry("InactiveBorderColor", QColor("#667788"));
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
 
         MaterialTest::Bridge bridge;
         std::unique_ptr<KDecoration3::Decoration> decoration(m_factory->create<KDecoration3::Decoration>(nullptr,
@@ -99,11 +100,11 @@ private slots:
         check();
         borderAccent = !borderAccent;
         group.writeEntry("ActiveBorderUsesAccent", borderAccent);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         Q_EMIT decoration->settings()->reconfigured();
         check();
         group.writeEntry("OutlineActive", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         Q_EMIT decoration->settings()->reconfigured();
         QVERIFY(decoration->nextState()->borderOutline().isNull());
 

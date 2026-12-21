@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DecorationTestBackend.h"
+#include "KConfigSync.h"
 
 #include <KConfigGroup>
 #include <KDecoration3/DecorationButton>
@@ -27,7 +28,7 @@ private slots:
     {
         auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
         config->group(QStringLiteral("Windeco")).writeEntry("AnimationsEnabled", false);
-        QVERIFY(config->sync());
+        QVERIFY(MaterialTest::syncConfig(config));
         m_loader.setFileName(QString::fromUtf8(MATERIAL_DECORATION_PLUGIN));
         m_factory = qobject_cast<KPluginFactory *>(m_loader.instance());
         QVERIFY2(m_factory, qPrintable(m_loader.errorString()));
