@@ -1,6 +1,7 @@
 name: Weekly improvement report
 
 permissions:
+  actions: read
   contents: read
   issues: write
 
@@ -12,12 +13,15 @@ on:
 jobs:
   report:
     runs-on: ubuntu-latest
+    concurrency:
+      group: weekly-improvement-report
+      cancel-in-progress: false
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 100
+          fetch-depth: 0
 
       - name: Generate weekly report
         env:
@@ -26,31 +30,57 @@ jobs:
         run: |
           set -euo pipefail
 
-          TODAY=$(date -u +%Y-%m-%d)
-          TODO_COUNT=$(git grep -E -i -n '\b(TODO|FIXME)\b' -- ':!po/**' 2>/dev/null | wc -l | tr -d ' ')
+          GENERATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          TODO_OUTPUT=""
+          if TODO_OUTPUT=$(git grep -E -i -n '\b(TODO|FIXME)\b' -- ':!.github/**' ':!po/**' 2>/dev/null); then
+            TODO_COUNT=$(printf '%s\n' "$TODO_OUTPUT" | grep -c '^' | tr -d ' ')
+          else
+            TODO_STATUS=$?
+            if [ "$TODO_STATUS" -eq 1 ]; then
+              TODO_COUNT=0
+            else
+              echo "Unable to search TODO/FIXME markers" >&2
+              exit "$TODO_STATUS"
+            fi
+          fi
           TEST_COUNT=$(find tests -type f 2>/dev/null | wc -l | tr -d ' ')
           COMMIT_COUNT=$(git rev-list --count --since='8 days ago' HEAD)
-          RECENT_COMMITS=$(git log -10 --since='8 days ago' --pretty='- %h %s')
+          escape_markdown() {
+            printf '%s' "$1" | python3 -c 'import re, sys; print(re.sub(r"([\\`*_[\]{}()#+.!<>|~-])", r"\\\1", sys.stdin.read()), end="")'
+          }
+          RECENT_COMMITS=""
+          while IFS=$'\t' read -r COMMIT_SHA COMMIT_SUBJECT; do
+            [ -n "$COMMIT_SHA" ] || continue
+            SAFE_SUBJECT=$(escape_markdown "$COMMIT_SUBJECT")
+            RECENT_COMMITS="${RECENT_COMMITS}- ${COMMIT_SHA} ${SAFE_SUBJECT}"$'\n'
+          done < <(git log -10 --since='8 days ago' --pretty='%h%x09%s')
           if [ -z "$RECENT_COMMITS" ]; then
             RECENT_COMMITS="- No commits in the last 8 days."
           fi
 
-          WORKFLOW_RUN=$(gh run list --workflow ubuntu-26.04-build.yml --limit 1 --json status,conclusion,url,updatedAt --jq '.[0] // empty')
-          if [ -z "$WORKFLOW_RUN" ]; then
-            BUILD_STATUS="- No recorded Ubuntu build workflow run."
+          if WORKFLOW_RUN=$(gh run list --workflow ubuntu-26.04-build.yml --limit 1 --json status,conclusion,url,updatedAt 2>/dev/null); then
+            BUILD_STATUS=$(printf '%s' "$WORKFLOW_RUN" | jq -r 'if length == 0 then "- No recorded Ubuntu build workflow run." else "- Status: \(.[0].status); conclusion: \(.[0].conclusion // "pending"); updated: \(.[0].updatedAt); run: \(.[0].url)" end')
           else
-            BUILD_STATUS=$(gh run list --workflow ubuntu-26.04-build.yml --limit 1 --json status,conclusion,url,updatedAt --jq '"- Status: \(.[0].status); conclusion: \(.[0].conclusion // "pending"); updated: \(.[0].updatedAt); run: \(.[0].url)"')
+            BUILD_STATUS="- Unable to read the latest Ubuntu build workflow run."
           fi
 
-          OPEN_BUGS=$(gh issue list --state open --label bug --limit 20 --json number,title,url --jq '.[] | "- #\(.number) [\(.title)](\(.url))"' 2>/dev/null || true)
-          if [ -z "$OPEN_BUGS" ]; then
+          if OPEN_BUGS=$(gh issue list --state open --label bug --limit 100 --json number,url 2>/dev/null | jq -r '.[] | "- #\(.number) (\(.url))"' | head -100); then
+            if [ -z "$OPEN_BUGS" ]; then
+              OPEN_BUGS="- No open issues labeled \`bug\`."
+            fi
+          else
+            OPEN_BUGS="- Unable to read open issues labeled \`bug\`."
+          fi
+          if [ "$(printf '%s\n' "$OPEN_BUGS" | wc -l | tr -d ' ')" -ge 100 ]; then
+            OPEN_BUGS="${OPEN_BUGS}"$'\n'"- List limited to the first 100 matching issues."
+          elif [ -z "$OPEN_BUGS" ]; then
             OPEN_BUGS="- No open issues labeled \`bug\`."
           fi
 
           cat > report.md <<EOF
           # Weekly repository improvement report
 
-          **Generated:** ${TODAY} at 09:00 UTC
+          **Generated:** ${GENERATED_AT}
 
           ## Current signals
 
@@ -85,14 +115,23 @@ jobs:
           set -euo pipefail
 
           TITLE="[Weekly] Repository improvement report"
-          ISSUE_NUMBER=$(gh issue list --state open --search "${TITLE} in:title" --limit 1 --json number --jq '.[0].number // empty')
+          ISSUE_NUMBER=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "[Weekly] Repository improvement report") | .number' | head -1)
 
           if [ -n "$ISSUE_NUMBER" ]; then
             gh issue edit "$ISSUE_NUMBER" --body-file report.md
             echo "Updated issue #${ISSUE_NUMBER}"
           else
-            gh issue create --title "$TITLE" --body-file report.md --label "maintenance" 2>/tmp/issue-create-error || {
-              gh issue create --title "$TITLE" --body-file report.md
+            if gh issue create --title "$TITLE" --body-file report.md; then
               echo "Created report issue"
-            }
+            else
+              sleep 2
+              ISSUE_NUMBER=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "[Weekly] Repository improvement report") | .number' | head -1)
+              if [ -n "$ISSUE_NUMBER" ]; then
+                gh issue edit "$ISSUE_NUMBER" --body-file report.md
+                echo "Recovered existing report issue #${ISSUE_NUMBER}"
+              else
+                echo "Failed to create or recover the report issue" >&2
+                exit 1
+              fi
+            fi
           fi
