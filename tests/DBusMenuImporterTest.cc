@@ -1059,15 +1059,23 @@ private slots:
         DBusMenuImporter importer(service.bus.baseService(), "/Menu");
         QTRY_COMPARE(importer.menu()->actions().size(), 2);
         QSignalSpy requested(&importer, &DBusMenuImporter::actionActivationRequested);
-        connect(&importer, &DBusMenuImporter::actionActivationRequested,
-                &importer, &DBusMenuImporter::cancelActivationRequest);
         service.treeDelay = 200;
         service.activate(2);
         QTRY_VERIFY(service.layouts.contains({0, -1}));
-        importer.updateMenu(importer.menu()->actions().first()->menu());
-        QTRY_COMPARE(importer.menu()->actions().first()->menu()->actions().size(), 2);
+
+        auto *parentMenu = importer.menu()->actions().first()->menu();
+        importer.updateMenu(parentMenu);
+        QTRY_COMPARE(parentMenu->actions().size(), 2);
         QTRY_COMPARE(requested.size(), 1);
         QCOMPARE(qvariant_cast<QAction *>(requested.first().first())->property("_dbusmenu_id").toInt(), 2);
+
+        // The delayed tree reply can complete after another update has already
+        // loaded the requested action. Further menu updates must not reactivate it.
+        QSignalSpy updated(&importer, &DBusMenuImporter::menuUpdated);
+        importer.updateMenu(parentMenu);
+        QTRY_VERIFY(!updated.isEmpty());
+        QTest::qWait(50);
+        QCOMPARE(requested.size(), 1);
     }
     void destroyDuringRetry_data()
     {

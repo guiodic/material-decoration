@@ -88,6 +88,12 @@ public:
         if (!request) {
             return;
         }
+
+        // A completed request may remain alive until DeferredDelete is
+        // processed. Disconnect it immediately so it cannot handle later
+        // menu updates during that interval.
+        QObject::disconnect(q, nullptr, request, nullptr);
+
         if (m_activationRequest == request) {
             m_activationRequest.clear();
         }
@@ -477,6 +483,7 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
 
         // Each update imports one level, keeping unrelated branches unloaded.
         auto advance = [this, request, path, id, waiting = QPointer<QMenu>{}, requested = QSet<int>{}](QMenu *updated) mutable {
+            if (d->m_activationRequest != request) return;
             if (waiting && waiting != updated) return;
             waiting.clear();
             for (qsizetype i = 0; i < path.size(); ++i) {
@@ -492,13 +499,14 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
                 return;
             }
             QAction *target = d->m_actionForId.value(id);
-            disconnect(this, nullptr, request, nullptr);
             d->finishActivationRequest(request);
             if (target) Q_EMIT actionActivationRequested(target);
         };
         const QPointer<QObject> lifetime(request);
+        if (lifetime) {
+            connect(this, &DBusMenuImporter::menuUpdated, lifetime, advance);
+        }
         advance(nullptr);
-        if (lifetime) connect(this, &DBusMenuImporter::menuUpdated, lifetime, advance);
     });
 }
 
