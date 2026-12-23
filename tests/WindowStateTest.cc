@@ -962,6 +962,27 @@ private slots:
             QCOMPARE(Material::readWindowState(Material::windowStateKey(&window), currentScope()).contains("tile"), !unsnap);
         }
     }
+    void findsNativeTileWhenRequestedTileIsInactive() {
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.InactiveTile");
+
+        QObject output;
+        QObject intermediate(&output);
+        QObject root(&intermediate);
+        KWin::Tile tile(&root);
+        root.setProperty("tiles", QVariant::fromValue(QList<QObject *>{&tile}));
+        tile.setProperty("parent", QVariant::fromValue<QObject *>(&root));
+        tile.setProperty("relativeGeometry", QRectF(0, 0, 0.5, 1));
+        tile.setProperty("windows", QVariantList{QVariant::fromValue<QObject *>(&window)});
+
+        window.setProperty("tile", QVariant::fromValue<QObject *>(nullptr));
+        window.setProperty("output", QVariant::fromValue<QObject *>(&output));
+
+        const auto state = Material::captureWindowState(&window);
+        const auto tileState = state.value("tile").toMap();
+        QCOMPARE(tileState.value("kind").toString(), "custom");
+        QCOMPARE(tileState.value("path").toList(), QVariantList{0});
+    }
     void persistsQuickTileProportions_data() {
         QTest::addColumn<int>("edges");
         QTest::addColumn<QRectF>("region");
