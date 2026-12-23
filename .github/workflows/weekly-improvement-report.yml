@@ -59,7 +59,7 @@ jobs:
           fi
 
           if WORKFLOW_RUN=$(gh run list --workflow ubuntu-26.04-build.yml --limit 1 --json status,conclusion,url,updatedAt 2>/dev/null); then
-            BUILD_STATUS=$(printf '%s' "$WORKFLOW_RUN" | jq -r 'if length == 0 then "- No recorded Ubuntu build workflow run." else "- Status: \(.[0].status); conclusion: \(.[0].conclusion // "pending"); updated: \(.[0].updatedAt); run: \(.[0].url)" end')
+            BUILD_STATUS=$(printf '%s' "$WORKFLOW_RUN" | jq -r 'if length == 0 then "- No recorded Ubuntu build workflow run." else "- Status: \(.[0].status); conclusion: \((.[0].conclusion // "") | if . == "" then "pending" else . end); updated: \(.[0].updatedAt); run: \(.[0].url)" end')
           else
             BUILD_STATUS="- Unable to read the latest Ubuntu build workflow run."
           fi
@@ -115,7 +115,13 @@ jobs:
           set -euo pipefail
 
           TITLE="[Weekly] Repository improvement report"
-          ISSUE_NUMBER=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "[Weekly] Repository improvement report") | .number' | head -1)
+          find_report_issue() {
+            gh api --paginate "repos/${GH_REPO}/issues?state=open&per_page=100" \
+              --jq '.[] | select(.pull_request == null and .title == "[Weekly] Repository improvement report") | .number'
+          }
+
+          ISSUE_NUMBERS=$(find_report_issue)
+          ISSUE_NUMBER=${ISSUE_NUMBERS%%$'\n'*}
 
           if [ -n "$ISSUE_NUMBER" ]; then
             gh issue edit "$ISSUE_NUMBER" --body-file report.md
@@ -125,7 +131,8 @@ jobs:
               echo "Created report issue"
             else
               sleep 2
-              ISSUE_NUMBER=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "[Weekly] Repository improvement report") | .number' | head -1)
+              ISSUE_NUMBERS=$(find_report_issue)
+              ISSUE_NUMBER=${ISSUE_NUMBERS%%$'\n'*}
               if [ -n "$ISSUE_NUMBER" ]; then
                 gh issue edit "$ISSUE_NUMBER" --body-file report.md
                 echo "Recovered existing report issue #${ISSUE_NUMBER}"
