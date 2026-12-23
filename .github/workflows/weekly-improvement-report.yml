@@ -1,0 +1,99 @@
+name: Weekly improvement report
+
+permissions:
+  contents: read
+  issues: write
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+
+      - name: Generate weekly report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          TODAY=$(date -u +%Y-%m-%d)
+          TODO_COUNT=$(git grep -E -i -n '\b(TODO|FIXME)\b' -- ':!po/**' 2>/dev/null | wc -l | tr -d ' ')
+          TEST_COUNT=$(find tests -type f 2>/dev/null | wc -l | tr -d ' ')
+          COMMIT_COUNT=$(git rev-list --count --since='8 days ago' HEAD)
+          RECENT_COMMITS=$(git log -10 --since='8 days ago' --pretty='- %h %s')
+          if [ -z "$RECENT_COMMITS" ]; then
+            RECENT_COMMITS="- No commits in the last 8 days."
+          fi
+
+          WORKFLOW_RUN=$(gh run list --workflow ubuntu-26.04-build.yml --limit 1 --json status,conclusion,url,updatedAt --jq '.[0] // empty')
+          if [ -z "$WORKFLOW_RUN" ]; then
+            BUILD_STATUS="- No recorded Ubuntu build workflow run."
+          else
+            BUILD_STATUS=$(gh run list --workflow ubuntu-26.04-build.yml --limit 1 --json status,conclusion,url,updatedAt --jq '"- Status: \(.[0].status); conclusion: \(.[0].conclusion // "pending"); updated: \(.[0].updatedAt); run: \(.[0].url)"')
+          fi
+
+          OPEN_BUGS=$(gh issue list --state open --label bug --limit 20 --json number,title,url --jq '.[] | "- #\(.number) [\(.title)](\(.url))"' 2>/dev/null || true)
+          if [ -z "$OPEN_BUGS" ]; then
+            OPEN_BUGS="- No open issues labeled \`bug\`."
+          fi
+
+          cat > report.md <<EOF
+          # Weekly repository improvement report
+
+          **Generated:** ${TODAY} at 09:00 UTC
+
+          ## Current signals
+
+          ${BUILD_STATUS}
+          - Commits in the last 8 days: ${COMMIT_COUNT}
+          - TODO/FIXME references outside translations: ${TODO_COUNT}
+          - Files in the tests directory: ${TEST_COUNT}
+
+          ## Recent commits
+
+          ${RECENT_COMMITS}
+
+          ## Open bug issues
+
+          ${OPEN_BUGS}
+
+          ## Review checklist
+
+          - [ ] Review the latest build failure or warning.
+          - [ ] Triage any TODO/FIXME references that indicate unfinished behavior.
+          - [ ] Inspect open bug issues and confirm reproducible steps.
+          - [ ] Check whether recent commits need focused tests or documentation updates.
+          - [ ] Identify one small improvement suitable for the next pull request.
+
+          _Automated report; this is a maintenance checklist, not a guarantee of code defects._
+          EOF
+
+      - name: Create or update the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          TITLE="[Weekly] Repository improvement report"
+          ISSUE_NUMBER=$(gh issue list --state open --search "${TITLE} in:title" --limit 1 --json number --jq '.[0].number // empty')
+
+          if [ -n "$ISSUE_NUMBER" ]; then
+            gh issue edit "$ISSUE_NUMBER" --body-file report.md
+            echo "Updated issue #${ISSUE_NUMBER}"
+          else
+            gh issue create --title "$TITLE" --body-file report.md --label "maintenance" 2>/tmp/issue-create-error || {
+              gh issue create --title "$TITLE" --body-file report.md
+              echo "Created report issue"
+            }
+          fi
