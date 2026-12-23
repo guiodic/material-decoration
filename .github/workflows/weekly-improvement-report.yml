@@ -71,6 +71,7 @@ jobs:
 
           - [ ] Review the latest build failure or warning.
           - [ ] Check whether recent commits need focused tests or documentation updates.
+          - [ ] Check for possible memory leaks or crashes.
           - [ ] Identify one small improvement suitable for the next pull request.
 
           _Automated report; this is a maintenance checklist, not a guarantee of code defects._
