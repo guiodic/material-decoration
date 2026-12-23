@@ -70,8 +70,6 @@ jobs:
           ## Review checklist
 
           - [ ] Review the latest build failure or warning.
-          - [ ] Triage any TODO/FIXME references that indicate unfinished behavior.
-          - [ ] Inspect open bug issues and confirm reproducible steps.
           - [ ] Check whether recent commits need focused tests or documentation updates.
           - [ ] Identify one small improvement suitable for the next pull request.
 
