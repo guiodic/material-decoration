@@ -154,7 +154,8 @@ private:
     };
 
     MenuRebuildState captureMenuRebuildState() const;
-    void restoreMenuRebuildState(const MenuRebuildState &state, bool rebuildButtons);
+    void restoreMenuRebuildState(const MenuRebuildState &state);
+    void scheduleMenuRebuildPopupRestoration(const MenuRebuildState &state, bool rebuildButtons);
     void resetButtons(bool closeSearchMenu = true);
     void closeOverflowMenu();
     void setupSearchMenu();

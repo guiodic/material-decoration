@@ -543,7 +543,7 @@ AppMenuButtonGroup::MenuRebuildState AppMenuButtonGroup::captureMenuRebuildState
     return state;
 }
 
-void AppMenuButtonGroup::restoreMenuRebuildState(const MenuRebuildState &state, bool rebuildButtons)
+void AppMenuButtonGroup::restoreMenuRebuildState(const MenuRebuildState &state)
 {
     const int indexToRestore = state.searchOpen && m_searchIndex != -1 ? m_searchIndex : -1;
     if (indexToRestore != -1) {
@@ -567,7 +567,10 @@ void AppMenuButtonGroup::restoreMenuRebuildState(const MenuRebuildState &state, 
         // its popup visible without a corresponding control.
         m_searchMenu->hide();
     }
+}
 
+void AppMenuButtonGroup::scheduleMenuRebuildPopupRestoration(const MenuRebuildState &state, bool rebuildButtons)
+{
     if (state.searchOpen && state.searchVisible) {
         // The search button may have moved during the rebuild. Reposition the
         // still-open popup after the layout has had a chance to update geometry.
@@ -714,8 +717,9 @@ void AppMenuButtonGroup::updateAppMenuModel()
             m_menuLoadedOnce = true;
         }
 
-        restoreMenuRebuildState(savedState, rebuildButtons);
+        restoreMenuRebuildState(savedState);
         Q_EMIT menuUpdated();
+        scheduleMenuRebuildPopupRestoration(savedState, rebuildButtons);
     }
 }
 
