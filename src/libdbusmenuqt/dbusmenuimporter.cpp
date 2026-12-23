@@ -83,6 +83,24 @@ public:
     QSet<int> m_pendingLayoutUpdates;
     QPointer<QObject> m_activationRequest;
 
+    void finishActivationRequest(QObject *request)
+    {
+        if (!request) {
+            return;
+        }
+        if (m_activationRequest == request) {
+            m_activationRequest.clear();
+        }
+        request->deleteLater();
+    }
+
+    void cancelActivationRequest()
+    {
+        const QPointer<QObject> request = m_activationRequest;
+        m_activationRequest.clear();
+        delete request.data();
+    }
+
     void stampRequest(QDBusPendingCallWatcher *watcher, QMenu *menu)
     {
         const quint64 generation = menu->property(DBUSMENU_PROPERTY_GENERATION).toULongLong() + 1;
@@ -440,7 +458,7 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
     connect(watcher, &QDBusPendingCallWatcher::finished, request, [this, request, id](QDBusPendingCallWatcher *finished) {
         const QDBusPendingReply<uint, DBusMenuLayoutItem> reply = *finished;
         finished->deleteLater();
-        if (reply.isError()) { request->deleteLater(); return; }
+        if (reply.isError()) { d->finishActivationRequest(request); return; }
         QList<int> path;
         int remaining = MAX_TOTAL_ACTIONS;
         std::function<bool(const DBusMenuLayoutItem &, int)> find = [&](const DBusMenuLayoutItem &item, int depth) {
@@ -455,7 +473,7 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
             return false;
         };
         const auto rootItem = reply.argumentAt<1>();
-        if (rootItem.truncated || !find(rootItem, 0)) { request->deleteLater(); return; }
+        if (rootItem.truncated || !find(rootItem, 0)) { d->finishActivationRequest(request); return; }
 
         // Each update imports one level, keeping unrelated branches unloaded.
         auto advance = [this, request, path, id, waiting = QPointer<QMenu>{}, requested = QSet<int>{}](QMenu *updated) mutable {
@@ -467,7 +485,7 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
                 if (item) continue;
                 QMenu *parent = i > 0 ? d->menuForId(path.at(i - 1)) : nullptr;
                 const int parentId = i > 0 ? path.at(i - 1) : 0;
-                if (!parent || requested.contains(parentId)) { request->deleteLater(); return; }
+                if (!parent || requested.contains(parentId)) { d->finishActivationRequest(request); return; }
                 requested.insert(parentId);
                 waiting = parent;
                 updateMenu(parent);
@@ -475,7 +493,7 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
             }
             QAction *target = d->m_actionForId.value(id);
             disconnect(this, nullptr, request, nullptr);
-            request->deleteLater();
+            d->finishActivationRequest(request);
             if (target) Q_EMIT actionActivationRequested(target);
         };
         const QPointer<QObject> lifetime(request);
@@ -486,7 +504,7 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
 
 void DBusMenuImporter::cancelActivationRequest()
 {
-    delete d->m_activationRequest.data();
+    d->cancelActivationRequest();
 }
 
 void DBusMenuImporter::slotGetLayoutFinished(QDBusPendingCallWatcher *watcher)
