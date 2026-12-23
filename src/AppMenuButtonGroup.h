@@ -30,6 +30,7 @@
 #include <QMenu>
 #include <QLineEdit>
 #include <QPointer>
+#include <QString>
 #include <QVector>
 
 class QTimer;
@@ -143,6 +144,17 @@ private:
 
     void trigger(int index);
 
+    struct MenuRebuildState {
+        bool searchOpen = false;
+        bool searchVisible = false;
+        bool overflowOpen = false;
+        QPointer<QAction> overflowAction;
+        QPointer<QMenu> currentMenu;
+        QString searchQuery;
+    };
+
+    MenuRebuildState captureMenuRebuildState() const;
+    void restoreMenuRebuildState(const MenuRebuildState &state, bool rebuildButtons);
     void resetButtons(bool closeSearchMenu = true);
     void closeOverflowMenu();
     void setupSearchMenu();
