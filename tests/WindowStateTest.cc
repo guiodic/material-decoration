@@ -962,6 +962,31 @@ private slots:
             QCOMPARE(Material::readWindowState(Material::windowStateKey(&window), currentScope()).contains("tile"), !unsnap);
         }
     }
+    void findsNativeTileWhenRequestedTileIsInactive() {
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.InactiveTile");
+
+        QObject output;
+        QObject intermediate(&output);
+        QObject root(&intermediate);
+        KWin::Tile unrelatedTile(&root);
+        KWin::Tile tile(&root);
+        root.setProperty("tiles", QVariant::fromValue(QList<QObject *>{&unrelatedTile, &tile}));
+        unrelatedTile.setProperty("parent", QVariant::fromValue<QObject *>(&root));
+        unrelatedTile.setProperty("relativeGeometry", QRectF(0, 0, 0.5, 1));
+        tile.setProperty("parent", QVariant::fromValue<QObject *>(&root));
+        tile.setProperty("relativeGeometry", QRectF(0.5, 0, 0.5, 1));
+        // The first descendant tile does not own this window and must be skipped.
+        tile.setProperty("windows", QVariantList{QVariant::fromValue<QObject *>(&window)});
+
+        window.setProperty("tile", QVariant::fromValue<QObject *>(nullptr));
+        window.setProperty("output", QVariant::fromValue<QObject *>(&output));
+
+        const auto state = Material::captureWindowState(&window);
+        const auto tileState = state.value("tile").toMap();
+        QCOMPARE(tileState.value("kind").toString(), "custom");
+        QCOMPARE(tileState.value("path").toList(), QVariantList{1});
+    }
     void persistsQuickTileProportions_data() {
         QTest::addColumn<int>("edges");
         QTest::addColumn<QRectF>("region");
