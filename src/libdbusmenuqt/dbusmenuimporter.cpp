@@ -13,9 +13,6 @@
 #include <functional>
 
 // Qt
-#include <QSharedPointer>
-
-// Qt
 #include <QActionGroup>
 #include <QApplication>
 #include <QCoreApplication>
@@ -29,6 +26,7 @@
 #include <QKeyEvent>
 #include <QPointer>
 #include <QSet>
+#include <QSharedPointer>
 #include <QTimer>
 #include <QToolButton>
 #include <QWidgetAction>
