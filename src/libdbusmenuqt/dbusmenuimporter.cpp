@@ -13,6 +13,9 @@
 #include <functional>
 
 // Qt
+#include <QSharedPointer>
+
+// Qt
 #include <QActionGroup>
 #include <QApplication>
 #include <QCoreApplication>
@@ -482,19 +485,24 @@ void DBusMenuImporter::slotItemActivationRequested(int id, uint /*timestamp*/)
         if (rootItem.truncated || !find(rootItem, 0)) { d->finishActivationRequest(request); return; }
 
         // Each update imports one level, keeping unrelated branches unloaded.
-        auto advance = [this, request, path, id, waiting = QPointer<QMenu>{}, requested = QSet<int>{}](QMenu *updated) mutable {
+        struct ActivationState {
+            QPointer<QMenu> waiting;
+            QSet<int> requested;
+        };
+        const auto state = QSharedPointer<ActivationState>::create();
+        auto advance = [this, request, path, id, state](QMenu *updated) {
             if (d->m_activationRequest != request) return;
-            if (waiting && waiting != updated) return;
-            waiting.clear();
+            if (state->waiting && state->waiting != updated) return;
+            state->waiting.clear();
             for (qsizetype i = 0; i < path.size(); ++i) {
                 if (path.at(i) == 0) continue;
                 QAction *item = d->m_actionForId.value(path.at(i));
                 if (item) continue;
                 QMenu *parent = i > 0 ? d->menuForId(path.at(i - 1)) : nullptr;
                 const int parentId = i > 0 ? path.at(i - 1) : 0;
-                if (!parent || requested.contains(parentId)) { d->finishActivationRequest(request); return; }
-                requested.insert(parentId);
-                waiting = parent;
+                if (!parent || state->requested.contains(parentId)) { d->finishActivationRequest(request); return; }
+                state->requested.insert(parentId);
+                state->waiting = parent;
                 updateMenu(parent);
                 return;
             }
