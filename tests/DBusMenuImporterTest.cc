@@ -1058,23 +1058,26 @@ private slots:
     {
         DBusMenuImporter importer(service.bus.baseService(), "/Menu");
         QTRY_COMPARE(importer.menu()->actions().size(), 2);
+        auto *parentMenu = importer.menu()->actions().first()->menu();
+        const auto parentLayout = fetchLayout(1, 1);
+        QCOMPARE(parentLayout.type(), QDBusMessage::ReplyMessage);
+
         QSignalSpy requested(&importer, &DBusMenuImporter::actionActivationRequested);
+        bool delivering = false;
+        bool delivered = false;
+        connect(&importer, &DBusMenuImporter::actionActivationRequested, &importer, [&](QAction *) {
+            if (delivering) return;
+            delivering = true;
+            // Deliver a second layout synchronously while the completed request
+            // is still alive, before its DeferredDelete event is processed.
+            delivered = deliver(importer, 1, parentLayout);
+        });
+
         service.treeDelay = 200;
         service.activate(2);
-        QTRY_VERIFY(service.layouts.contains({0, -1}));
-
-        auto *parentMenu = importer.menu()->actions().first()->menu();
-        importer.updateMenu(parentMenu);
-        QTRY_COMPARE(parentMenu->actions().size(), 2);
         QTRY_COMPARE(requested.size(), 1);
         QCOMPARE(qvariant_cast<QAction *>(requested.first().first())->property("_dbusmenu_id").toInt(), 2);
-
-        // The delayed tree reply can complete after another update has already
-        // loaded the requested action. Further menu updates must not reactivate it.
-        QSignalSpy updated(&importer, &DBusMenuImporter::menuUpdated);
-        importer.updateMenu(parentMenu);
-        QTRY_VERIFY(!updated.isEmpty());
-        QTest::qWait(50);
+        QVERIFY(delivered);
         QCOMPARE(requested.size(), 1);
     }
     void destroyDuringRetry_data()
