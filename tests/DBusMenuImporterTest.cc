@@ -1058,7 +1058,6 @@ private slots:
     {
         DBusMenuImporter importer(service.bus.baseService(), "/Menu");
         QTRY_COMPARE(importer.menu()->actions().size(), 2);
-        auto *parentMenu = importer.menu()->actions().first()->menu();
         const auto parentLayout = fetchLayout(1, 1);
         QCOMPARE(parentLayout.type(), QDBusMessage::ReplyMessage);
 
