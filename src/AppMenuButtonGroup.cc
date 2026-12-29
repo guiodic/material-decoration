@@ -215,6 +215,7 @@ void AppMenuButtonGroup::setupSearchMenu()
         auto *layout = new QHBoxLayout(container);
         layout->setContentsMargins(padding);
         layout->addWidget(m_searchLineEdit);
+        container->setFocusPolicy(Qt::StrongFocus);
         container->setFocusProxy(m_searchLineEdit);
         searchAction->setDefaultWidget(container);
     }
