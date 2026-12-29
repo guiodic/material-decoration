@@ -22,7 +22,7 @@ QVariantMap configuration(const QObject *workspace)
     for (const auto &value : workspace->property("screens").toList()) {
         if (auto *screen = value.value<QObject *>()) {
             auto row = windowRectangle(screen->property("geometry"));
-            for (const char *name : {"name", "manufacturer", "model", "serialNumber"}) row.insert(QLatin1String(name), screen->property(name).toString());
+            row.insert("name", screen->property("name").toString());
             const auto scale = screen->property("devicePixelRatio");
             row.insert("scale", scale.isValid() ? scale.toDouble() : 1.0);
             screens.append(row);
