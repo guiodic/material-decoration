@@ -194,6 +194,7 @@ void AppMenuButtonGroup::setupSearchMenu()
     m_searchLineEdit->setMinimumWidth(200);
 
     auto *searchAction = new QWidgetAction(m_searchMenu);
+    m_searchMenu->ensurePolished();
     // QMenu already insets widget actions by the panel width and menu margins.
     QStyleOption option;
     option.initFrom(m_searchMenu);
