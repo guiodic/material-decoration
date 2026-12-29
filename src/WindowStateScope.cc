@@ -15,7 +15,7 @@ namespace Material
 {
 namespace
 {
-QVariantMap configuration(const QObject *workspace)
+QVariantMap configuration(const QObject *workspace, bool legacy = false)
 {
     if (!workspace) return {};
     QVariantList screens;
@@ -23,6 +23,10 @@ QVariantMap configuration(const QObject *workspace)
         if (auto *screen = value.value<QObject *>()) {
             auto row = windowRectangle(screen->property("geometry"));
             row.insert("name", screen->property("name").toString());
+            if (legacy) {
+                for (const char *name : {"manufacturer", "model", "serialNumber"})
+                    row.insert(QLatin1String(name), screen->property(name).toString());
+            }
             const auto scale = screen->property("devicePixelRatio");
             row.insert("scale", scale.isValid() ? scale.toDouble() : 1.0);
             screens.append(row);
@@ -60,9 +64,9 @@ void connectNamed(QObject *sender, const char *name, QObject *receiver, const ch
 }
 }
 
-QString windowConfigurationScope(const QObject *workspace)
+QString windowConfigurationScope(const QObject *workspace, bool legacy)
 {
-    return signature(configuration(workspace));
+    return signature(configuration(workspace, legacy));
 }
 
 WindowStateScope::WindowStateScope(QObject *parent) : QObject(parent) {}
@@ -88,6 +92,7 @@ void WindowStateScope::release()
     m_wrapper = nullptr;
     m_workspace = nullptr;
     m_scope.clear();
+    m_legacyScope.clear();
     m_origins.clear();
     m_changing = false;
 }
@@ -96,6 +101,11 @@ QString WindowStateScope::current()
 {
     if (m_users) attach();
     return m_scope;
+}
+
+QString WindowStateScope::legacyFor(const QString &scope) const
+{
+    return scope == m_scope ? m_legacyScope : QString();
 }
 
 void WindowStateScope::attach()
@@ -144,6 +154,7 @@ void WindowStateScope::changed()
     const auto context = configuration(m_wrapper);
     const auto previousScope = m_scope;
     m_scope = signature(context);
+    m_legacyScope = windowConfigurationScope(m_wrapper, true);
     m_origins.clear();
     for (const auto &value : context.value("screens").toList()) {
         const auto row = value.toMap();
