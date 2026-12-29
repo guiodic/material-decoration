@@ -18,7 +18,7 @@ class WindowStateScope : public QObject
 public:
     static WindowStateScope *self();
     QString current();
-    QString legacyFor(const QString &scope) const;
+    QString legacyFor(const QString &scope);
     void retain();
     void release();
 
@@ -39,6 +39,7 @@ private:
     QSet<QObject *> m_watched;
     QString m_scope;
     QString m_legacyScope;
+    QVariantMap m_legacyContext;
     QVariantMap m_origins;
     bool m_changing = false;
     int m_users = 0;
