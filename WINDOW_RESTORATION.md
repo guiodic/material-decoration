@@ -15,8 +15,10 @@ for display and virtual-desktop configurations. The configuration hash includes
 output names, geometry and scale, plus desktop UUIDs and grid dimensions.
 Monitor manufacturer, model and serial number do not affect it, so replacing a
 monitor on the same output with the same geometry and scale preserves the scope.
-The current desktop and desktop names do not affect it. Existing entries created
-with the previous hash format are not migrated and will not be matched.
+The current desktop and desktop names do not affect it. If no entry exists in the new format, the previous hash (including physical
+monitor identity) is tried for the current topology. A valid matching state is
+copied to the new entry without deleting the old one. Existing new-format
+entries take precedence. Migration requires the original monitor identity.
 
 State is written synchronously when a window closes and before configuration
 changes relocate windows. Configuration snapshots collect all window states
