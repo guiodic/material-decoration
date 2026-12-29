@@ -256,7 +256,7 @@ QVariantMap captureWindowState(const QObject *window)
     return state;
 }
 
-static QVariantMap readWindowStateImpl(const QString &key, const QString &scope, QString legacyScope, bool useCurrentLegacy)
+static QVariantMap readWindowStateImpl(const QString &key, const QString &scope, QString legacyScope, bool useCurrentLegacy, bool migrateLegacy)
 {
     if (key.isEmpty() || scope.isEmpty()) return {};
     const auto config = stateConfig();
@@ -269,18 +269,19 @@ static QVariantMap readWindowStateImpl(const QString &key, const QString &scope,
     if (useCurrentLegacy) legacyScope = WindowStateScope::self()->legacyFor(scope);
     if (legacyScope.isEmpty() || legacyScope == scope) return {};
     const auto saved = read(groups.group(legacyScope));
-    if (!saved.isEmpty()) writeWindowState(key, saved, scope);
+    if (migrateLegacy && !saved.isEmpty()) writeWindowState(key, saved, scope);
     return saved;
 }
 
 QVariantMap readWindowState(const QString &key, const QString &scope, const QString &legacyScope)
 {
-    return readWindowStateImpl(key, scope, legacyScope, false);
+    return readWindowStateImpl(key, scope, legacyScope, false, true);
 }
 
 static QVariantMap readCurrentWindowState(const QString &key, const QString &scope)
 {
-    return readWindowStateImpl(key, scope, {}, true);
+    return readWindowStateImpl(key, scope, {}, true,
+        !SettingsProvider::self()->rememberWindowPositionsEnabled());
 }
 
 bool writeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync)
