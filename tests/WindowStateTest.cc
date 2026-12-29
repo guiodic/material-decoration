@@ -2082,6 +2082,29 @@ private slots:
         QVERIFY(Material::readWindowState(key, {}).isEmpty());
         QVERIFY(!KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"))->hasGroup(unscoped));
     }
+    void legacyScopeUsesStableTopologySnapshot() {
+        ScopeWorkspace workspace;
+        QObject output;
+        output.setProperty("name", "A");
+        output.setProperty("geometry", QRect(0, 0, 1280, 800));
+        output.setProperty("serialNumber", "Original");
+        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        const auto scope = tracker->current();
+        const auto legacy = Material::windowConfigurationScope(&workspace, true);
+        QCOMPARE(scope, Material::windowConfigurationScope(&workspace));
+        output.setProperty("serialNumber", "Replacement");
+        QVERIFY(Material::windowConfigurationScope(&workspace, true) != legacy);
+        QCOMPARE(tracker->legacyFor(scope), legacy);
+        QCOMPARE(tracker->legacyFor(scope), legacy);
+        QVERIFY(tracker->legacyFor(scope + "-unrelated").isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(tracker, "changed", Qt::DirectConnection));
+        QCOMPARE(tracker->current(), scope);
+        QCOMPARE(tracker->legacyFor(scope), Material::windowConfigurationScope(&workspace, true));
+    }
     void migratesLegacyConfigurationState() {
         ScopeWorkspace workspace;
         QObject output;
