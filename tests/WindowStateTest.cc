@@ -2082,6 +2082,42 @@ private slots:
         QVERIFY(Material::readWindowState(key, {}).isEmpty());
         QVERIFY(!KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"))->hasGroup(unscoped));
     }
+    void migratesLegacyConfigurationState() {
+        ScopeWorkspace workspace;
+        QObject output;
+        output.setProperty("name", "A");
+        output.setProperty("geometry", QRect(0, 0, 1280, 800));
+        output.setProperty("manufacturer", "Original");
+        output.setProperty("model", "Model");
+        output.setProperty("serialNumber", "Serial");
+        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+        const auto scope = Material::windowConfigurationScope(&workspace);
+        const auto legacy = Material::windowConfigurationScope(&workspace, true);
+        QVERIFY(!scope.isEmpty());
+        QVERIFY(!legacy.isEmpty());
+        QVERIFY(scope != legacy);
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.Migration." + QUuid::createUuid().toString());
+        const auto key = Material::windowStateKey(&window);
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), legacy));
+        const auto original = Material::readWindowState(key, legacy);
+        QVERIFY(!original.isEmpty());
+        QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        QCOMPARE(Material::readWindowState(key, scope, legacy), original);
+        QCOMPARE(Material::readWindowState(key, scope), original);
+        QCOMPARE(Material::readWindowState(key, legacy), original);
+        window.setProperty("frameGeometry", QRectF(200, 100, 800, 500));
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
+        const auto updated = Material::readWindowState(key, scope);
+        QVERIFY(updated != original);
+        QCOMPARE(Material::readWindowState(key, scope, legacy), updated);
+        QCOMPARE(Material::readWindowState(key, legacy), original);
+        output.setProperty("serialNumber", "Replacement");
+        QCOMPARE(Material::windowConfigurationScope(&workspace), scope);
+        QVERIFY(Material::windowConfigurationScope(&workspace, true) != legacy);
+        QCOMPARE(Material::readWindowState(key, scope, Material::windowConfigurationScope(&workspace, true)), updated);
+        QVERIFY(Material::readWindowState(key + "-missing", scope, legacy).isEmpty());
+    }
     void reloadsStateWhenOpeningConfigurationChanges_data() {
         QTest::addColumn<int>("phase");
         QTest::addColumn<bool>("hasState");
