@@ -1599,6 +1599,54 @@ private slots:
             QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toDouble(), 120);
         }
     }
+    void legacyMigrationRespectsConflict() {
+        auto kwin = KSharedConfig::openConfig("kwinrc");
+        auto plugins = kwin->group("Plugins");
+        const auto original = plugins.readEntry("rememberwindowpositionsEnabled", QVariant());
+        auto *provider = Material::SettingsProvider::self();
+        const auto restore = qScopeGuard([&] {
+            if (original.isValid()) plugins.writeEntry("rememberwindowpositionsEnabled", original);
+            else plugins.deleteEntry("rememberwindowpositionsEnabled");
+            MaterialTest::syncConfig(kwin);
+            provider->reconfigure();
+        });
+        plugins.writeEntry("rememberwindowpositionsEnabled", false);
+        MaterialTest::syncConfig(kwin);
+        provider->reconfigure();
+        ScopeWorkspace workspace;
+        QObject output;
+        output.setProperty("name", "A");
+        output.setProperty("geometry", QRect(0, 0, 1280, 800));
+        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QScopedValueRollback available(immediateAvailable, true);
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.LegacyConflict." + QUuid::createUuid().toString());
+        const auto key = Material::windowStateKey(&window);
+        MaterialTest::Bridge bridge;
+        auto decoration = std::make_unique<StateDecoration>(&window, &bridge);
+        Material::configureWindowState(decoration.get(), true);
+        window.map();
+        decoration.reset();
+        plugins.writeEntry("rememberwindowpositionsEnabled", true);
+        MaterialTest::syncConfig(kwin);
+        QTRY_VERIFY(provider->rememberWindowPositionsEnabled());
+        output.setProperty("geometry", QRect(0, 0, 1920, 1080));
+        const auto scope = Material::windowConfigurationScope(&workspace);
+        const auto legacy = Material::windowConfigurationScope(&workspace, true);
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), legacy));
+        const auto saved = Material::readWindowState(key, legacy);
+        QVERIFY(!saved.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
+        QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        QCOMPARE(Material::readWindowState(key, legacy), saved);
+        plugins.writeEntry("rememberwindowpositionsEnabled", false);
+        MaterialTest::syncConfig(kwin);
+        QTRY_VERIFY(!provider->rememberWindowPositionsEnabled());
+        window.close();
+        QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        QCOMPARE(Material::readWindowState(key, legacy), saved);
+    }
     void savesOnlyOnCloseAndSurvivesDecorationRemoval() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Close." + QUuid::createUuid().toString());
