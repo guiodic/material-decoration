@@ -42,6 +42,7 @@
 #include <QApplication>
 #include <QDebug>
 #include <QEvent>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QMouseEvent>
@@ -49,6 +50,8 @@
 #include <QScreen>
 #include <QScopedValueRollback>
 #include <QSet>
+#include <QStyle>
+#include <QStyleOption>
 #include <QTimer>
 #include <QVariantAnimation>
 #include <QWidgetAction>
@@ -191,7 +194,29 @@ void AppMenuButtonGroup::setupSearchMenu()
     m_searchLineEdit->setMinimumWidth(200);
 
     auto *searchAction = new QWidgetAction(m_searchMenu);
-    searchAction->setDefaultWidget(m_searchLineEdit);
+    // QMenu already insets widget actions by the panel width and menu margins.
+    QStyleOption option;
+    option.initFrom(m_searchMenu);
+    const auto metric = [&](QStyle::PixelMetric key) {
+        return m_searchMenu->style()->pixelMetric(key, &option, m_searchMenu);
+    };
+    const int panel = metric(QStyle::PM_MenuPanelWidth);
+    const auto margins = m_searchMenu->contentsMargins();
+    const int horizontal = panel + metric(QStyle::PM_MenuHMargin);
+    const int vertical = panel + metric(QStyle::PM_MenuVMargin);
+    const auto inset = [](int space) { return space > 0 ? 0 : 3; };
+    const QMargins padding(inset(horizontal + margins.left()), inset(vertical + margins.top()),
+                           inset(horizontal + margins.right()), inset(vertical + margins.bottom()));
+    if (padding.isNull()) {
+        searchAction->setDefaultWidget(m_searchLineEdit);
+    } else {
+        auto *container = new QWidget(m_searchMenu);
+        auto *layout = new QHBoxLayout(container);
+        layout->setContentsMargins(padding);
+        layout->addWidget(m_searchLineEdit);
+        container->setFocusProxy(m_searchLineEdit);
+        searchAction->setDefaultWidget(container);
+    }
     m_searchMenu->addAction(searchAction);
     m_searchMenu->addSeparator();
 
