@@ -22,6 +22,7 @@
 #include <QSet>
 #include <QTimer>
 #include <cmath>
+#include <kconfig_version.h>
 
 namespace KWin { class Tile; }
 Q_DECLARE_OPAQUE_POINTER(KWin::Tile *)
@@ -84,6 +85,29 @@ bool sameSize(const QVariantMap &a, const QVariantMap &b)
         && std::abs(a.value("height").toDouble() - b.value("height").toDouble()) <= 2;
 }
 
+QObject *findOwningTile(QObject *root, const QObject *window)
+{
+    if (!root || !window) {
+        return nullptr;
+    }
+
+    // Walk lazily so an early match does not require findChildren() to build a
+    // list containing every descendant of the output.
+    for (QObject *candidate : root->children()) {
+        if (candidate->inherits("KWin::Tile")) {
+            for (const auto &owner : candidate->property("windows").toList()) {
+                if (owner.value<QObject *>() == window) {
+                    return candidate;
+                }
+            }
+        }
+        if (QObject *tile = findOwningTile(candidate, window)) {
+            return tile;
+        }
+    }
+    return nullptr;
+}
+
 bool validTileRegion(const QVariantMap &region)
 {
     const double x = region.value("x").toDouble(), y = region.value("y").toDouble();
@@ -99,13 +123,7 @@ QVariantMap windowTile(const QObject *window)
         // On an inactive desktop requestedTile is null, but the native tile
         // still owns the window. Look up that association without activating it.
         if (auto *output = window->property("output").value<QObject *>()) {
-            for (auto *candidate : output->findChildren<QObject *>()) {
-                if (!candidate->inherits("KWin::Tile")) continue;
-                for (const auto &owner : candidate->property("windows").toList()) {
-                    if (owner.value<QObject *>() == window) tile = candidate;
-                }
-                if (tile) break;
-            }
+            tile = findOwningTile(output, window);
         }
     }
     if (!tile) return {};
@@ -186,6 +204,16 @@ QString applicationId(const QObject *window)
     return app.isEmpty() ? window->property("resourceClass").toString() : app;
 }
 
+// KConfig::sync() is deprecated since KF 6.33 and the build uses -Werror.
+static bool syncConfig(const KSharedConfig::Ptr &config)
+{
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    return config->syncNow();
+#else
+    return config->sync();
+#endif
+}
+
 KSharedConfig::Ptr stateConfig()
 {
     return KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
@@ -243,7 +271,7 @@ bool writeWindowState(const QString &key, const QVariantMap &state, const QStrin
     const auto config = stateConfig();
     auto group = KConfigGroup(config, key).group(QStringLiteral("Configurations")).group(scope);
     group.writeEntry("State", QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact));
-    return !sync || config->sync();
+    return !sync || syncConfig(config);
 }
 
 bool snapshotWindowStates(const QString &scope, const QVariantMap &outputOrigins)
@@ -252,7 +280,7 @@ bool snapshotWindowStates(const QString &scope, const QVariantMap &outputOrigins
     // Keep the shared config alive until every direct snapshot handler finishes.
     const auto config = stateConfig();
     Q_EMIT WindowStateScope::self()->snapshotRequested(scope, outputOrigins);
-    return config->sync();
+    return syncConfig(config);
 }
 
 class WindowStateController : public QObject

@@ -19,9 +19,20 @@
 
 #include <KConfigGroup>
 #include <algorithm>
+#include <kconfig_version.h>
 
 namespace Material
 {
+
+// KConfig::sync() is deprecated since KF 6.33 and the build uses -Werror.
+static bool syncConfig(const KSharedConfig::Ptr &config)
+{
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    return config->syncNow();
+#else
+    return config->sync();
+#endif
+}
 
 void copyInternalSettings(const InternalSettingsPtr &src, const InternalSettingsPtr &dst)
 {
@@ -188,7 +199,7 @@ void ExceptionList::writeConfig(KSharedConfig::Ptr config)
         group.writeEntry("MenusFollowDecorationColors", exception->menusFollowDecorationColors());
     }
 
-    config->sync();
+    syncConfig(config);
 }
 
 } // namespace Material
