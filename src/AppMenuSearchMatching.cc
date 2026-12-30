@@ -18,6 +18,8 @@
 #include "AppMenuSearchMatching.h"
 
 #include <QElapsedTimer>
+#include <QStringView>
+#include <QVarLengthArray>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -96,11 +98,15 @@ bool searchExpired(const QElapsedTimer &timer)
     return timer.isValid() && timer.nsecsElapsed() >= FUZZY_SEARCH_BUDGET_NS;
 }
 
+// Keep three rows inline for prefixes up to 64 UTF-16 code units.
+using DistanceRows = QVarLengthArray<int, 3 * (64 + 1)>;
+
 /**
  * @brief Bounded Damerau-Levenshtein distance calculation (insertions, deletions, substitutions, transpositions).
  * Returns distance if <= maxDistance, otherwise returns maxDistance + 1.
  */
-static int damerauLevenshteinDistance(const QString &s1, const QString &s2, int maxDistance, const QElapsedTimer &searchTimer)
+static int damerauLevenshteinDistance(QStringView s1, QStringView s2, int maxDistance,
+                                      const QElapsedTimer &searchTimer, DistanceRows &rows)
 {
     const int len1 = s1.length();
     const int len2 = s2.length();
@@ -115,14 +121,14 @@ static int damerauLevenshteinDistance(const QString &s1, const QString &s2, int 
         return len1 <= maxDistance ? len1 : maxDistance + 1;
     }
 
-    // Three row buffers rotated via pointers to avoid vector allocations/copies
-    std::vector<int> r0(len2 + 1, 0);
-    std::vector<int> r1(len2 + 1, 0);
-    std::vector<int> r2(len2 + 1, 0);
-
-    int *row0 = r0.data();
-    int *row1 = r1.data();
-    int *row2 = r2.data();
+    // Grow only when needed. Each row is written before it is read.
+    const qsizetype width = s2.size() + 1;
+    if (rows.size() < 3 * width) {
+        rows.resize(3 * width);
+    }
+    int *row0 = rows.data();
+    int *row1 = row0 + width;
+    int *row2 = row1 + width;
 
     for (int j = 0; j <= len2; ++j) {
         row1[j] = j;
@@ -212,6 +218,8 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
     const int numQ = queryTokens.size();
     const int numT = targetTokens.size();
 
+    DistanceRows rows;
+
     // Pre-calculate pairwise match scores between each query token and target token
     const std::size_t allocSize = static_cast<std::size_t>(numQ) * static_cast<std::size_t>(numT);
     std::vector<int> pairwiseScores(allocSize, 0);
@@ -242,7 +250,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
 
                 int minDist = maxDist + 1;
                 for (int compLen = minCompLen; compLen <= maxCompLen; ++compLen) {
-                    const int dist = damerauLevenshteinDistance(qToken, tToken.left(compLen), maxDist, searchTimer);
+                    const int dist = damerauLevenshteinDistance(qToken, QStringView(tToken).left(compLen), maxDist, searchTimer, rows);
                     if (dist < minDist) {
                         minDist = dist;
                     }
