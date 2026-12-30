@@ -13,9 +13,7 @@ LIM introduction by Zren. Ported to QT6 by nicman23. Maintained and improved
 This hides the AppMenu icon button and draws the menu in the titlebar. It also
 includes a search button to find actions. It works on both X11 and Wayland. On
 Wayland, GTK apps don't export the menu in a KDE-friendly way. You need to
-start them with `GDK_BACKEND=x11` environment variable or you can try the
-experimental 
-[appmenu-gtk-module-wayland](https://github.com/guiodic/appmenu-gtk-module-wayland)
+install [appmenu-gtk-module-wayland](https://github.com/guiodic/appmenu-gtk-module-wayland)
 (GTK3/4).
 
 Hold `Alt` to show menu mnemonics; press the indicated letter to open a menu.
