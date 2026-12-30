@@ -189,15 +189,17 @@ static int damerauLevenshteinDistance(QStringView s1, QStringView s2, int maxDis
  * @param queryTokens Pre-tokenized query tokens
  * @param text The text or hierarchical path string to search within
  * @param targetTokens Pre-tokenized target words extracted from text/path
+ * @param applyLeafBonus Reward action labels by the mean bonus for matched tokens.
  * @return Score value (higher is better), or 0 if pattern does not match
  */
-int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, const QString &text, const QStringList &targetTokens, const QElapsedTimer &searchTimer)
+int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, const QString &text, const QStringList &targetTokens, const QElapsedTimer &searchTimer, bool applyLeafBonus)
 {
     if (searchExpired(searchTimer)) return 0;
     if (pattern.isEmpty() || text.isEmpty() || queryTokens.isEmpty()) {
         return 0;
     }
 
+    constexpr int fullLeafBonus = 500;
     const int patternLen = pattern.length();
 
     // 1. Contiguous exact substring match check (10000+ tier ensures contiguous phrase hits rank above token-by-token matches)
@@ -207,7 +209,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
         if (exactIdx == 0 || !text.at(exactIdx - 1).isLetterOrNumber()) {
             score += 500; // Word boundary bonus
         }
-        return std::max(1, score);
+        return std::max(1, score) + (applyLeafBonus ? fullLeafBonus : 0);
     }
 
     // 2. Token-based word and prefix matching
@@ -217,6 +219,10 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
 
     const int numQ = queryTokens.size();
     const int numT = targetTokens.size();
+    // Scale base scores and order bonuses equally so pruning uses the same
+    // units as the assignment. Round the mean leaf bonus only once.
+    const int scale = applyLeafBonus ? numQ : 1;
+    const int orderStep = 100 * scale;
 
     DistanceRows rows;
 
@@ -235,6 +241,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
             if ((tIdx & 31) == 0 && searchExpired(searchTimer)) return 0;
             const QString &tToken = targetTokens.at(tIdx);
             int tokenScore = 0;
+            int bonus = fullLeafBonus;
 
             if (qToken == tToken) {
                 tokenScore = 1000 + (qLen * 50);
@@ -258,9 +265,13 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
 
                 if (minDist <= maxDist) {
                     tokenScore = 400 - (minDist * 150) + (qLen * 30);
+                    bonus = minDist == 1 ? 250 : 100;
                 }
             }
 
+            if (applyLeafBonus && tokenScore > 0) {
+                tokenScore = tokenScore * scale + bonus;
+            }
             const std::size_t flatIdx = static_cast<std::size_t>(qIdx) * static_cast<std::size_t>(numT) + static_cast<std::size_t>(tIdx);
             pairwiseScores[flatIdx] = tokenScore;
             bestScoreForQ = std::max(bestScoreForQ, tokenScore);
@@ -313,8 +324,8 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
         }
 
         // currentSum includes order bonuses for the assigned prefix.
-        // Each remaining token can add at most one order bonus of 100.
-        const int maxRemainingOrderBonus = (numQ - qIdx) * 100;
+        // Each remaining token can add at most one order bonus.
+        const int maxRemainingOrderBonus = (numQ - qIdx) * orderStep;
 
         // Branch-and-bound pruning: stop search if currentSum + maxSuffixSum[qIdx] + maxRemainingOrderBonus <= maxTotalScore
         if (currentSum + maxSuffixSum[qIdx] + maxRemainingOrderBonus <= maxTotalScore) {
@@ -327,7 +338,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
             if (std::find(currentAssignment.begin(), assignedEnd, cand.targetIdx) == assignedEnd) {
                 currentAssignment[qIdx] = cand.targetIdx;
 
-                const int orderBonus = (qIdx > 0 && cand.targetIdx > currentAssignment[qIdx - 1]) ? 100 : 0;
+                const int orderBonus = (qIdx > 0 && cand.targetIdx > currentAssignment[qIdx - 1]) ? orderStep : 0;
                 self(self, qIdx + 1, currentSum + cand.score + orderBonus);
 
                 currentAssignment[qIdx] = -1;
@@ -341,7 +352,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
         return 0; // No complete distinct 1-to-1 assignment found
     }
 
-    return std::max(1, maxTotalScore);
+    return (maxTotalScore + scale / 2) / scale;
 }
 
 }

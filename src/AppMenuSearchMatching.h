@@ -12,5 +12,5 @@ QStringList tokenizeText(const QString &text);
 bool searchExpired(const QElapsedTimer &timer);
 int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens,
                         const QString &text, const QStringList &targetTokens,
-                        const QElapsedTimer &searchTimer);
+                        const QElapsedTimer &searchTimer, bool applyLeafBonus = false);
 }
