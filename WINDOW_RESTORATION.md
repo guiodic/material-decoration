@@ -17,7 +17,8 @@ Monitor manufacturer, model and serial number do not affect it, so replacing a
 monitor on the same output with the same geometry and scale preserves the scope.
 The current desktop and desktop names do not affect it. If no entry exists in the new format, the previous hash (including physical
 monitor identity) is tried for the current topology. A valid matching state is
-copied to the new entry without deleting the old one. Existing new-format
+saved under the new hash. Only after a successful sync is the old State entry
+removed. Existing new-format
 entries take precedence. Migration requires the original monitor identity.
 
 State is written synchronously when a window closes and before configuration
