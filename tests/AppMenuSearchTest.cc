@@ -31,6 +31,40 @@ private slots:
         QCOMPARE(Matching::calculateFuzzyScore(query, Matching::tokenizeText(query), label,
                                                Matching::tokenizeText(label), noDeadline), expected);
     }
+    void ranksColourBeforeClojure()
+    {
+        const QString query = QStringLiteral("colour");
+        const auto tokens = Matching::tokenizeText(query);
+        const QElapsedTimer timer;
+        const QString path = QStringLiteral("Visualizza » Tema di colori dell'editor » Ayu chiaro");
+        const QString leaf = QStringLiteral("Clojure");
+        QCOMPARE(Matching::calculateFuzzyScore(query, tokens, path, Matching::tokenizeText(path), timer), 430);
+        QCOMPARE(Matching::calculateFuzzyScore(query, tokens, leaf, Matching::tokenizeText(leaf), timer, true), 380);
+    }
+    void averagesLeafBonus_data()
+    {
+        QTest::addColumn<QString>("query");
+        QTest::addColumn<QString>("label");
+        QTest::addColumn<int>("bonus");
+        QTest::newRow("contiguous") << QStringLiteral("save as") << QStringLiteral("Save As") << 500;
+        QTest::newRow("one-edit") << QStringLiteral("colour") << QStringLiteral("Colori") << 250;
+        QTest::newRow("mixed") << QStringLiteral("save colour") << QStringLiteral("Save Colori") << 375;
+        QTest::newRow("two-edits") << QStringLiteral("save colour") << QStringLiteral("Save Clojure") << 300;
+        QTest::newRow("three") << QStringLiteral("sav ocu pdf") << QStringLiteral("Save document PDF") << 500;
+        QTest::newRow("rounded") << QStringLiteral("save colour pdf") << QStringLiteral("Save Colori PDF") << 417;
+        QTest::newRow("distinct") << QStringLiteral("save save") << QStringLiteral("Save") << 0;
+    }
+    void averagesLeafBonus()
+    {
+        QFETCH(QString, query);
+        QFETCH(QString, label);
+        QFETCH(int, bonus);
+        const auto tokens = Matching::tokenizeText(query);
+        const auto words = Matching::tokenizeText(label);
+        const QElapsedTimer timer;
+        const int base = Matching::calculateFuzzyScore(query, tokens, label, words, timer);
+        QCOMPARE(Matching::calculateFuzzyScore(query, tokens, label, words, timer, true), base + bonus);
+    }
     void respectsSharedDeadline()
     {
         const QString query = QStringLiteral("save");

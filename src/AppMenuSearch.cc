@@ -604,14 +604,13 @@ QList<AppMenuSearch::SearchResult> AppMenuSearch::matchSearchCandidates(const QS
                 candidateScore = calculateFuzzyScore(query, queryTokens, itemText, candidate.itemTokens, searchTimer);
                 match = (candidateScore > 0);
             } else {
-                const int itemScore = calculateFuzzyScore(query, queryTokens, itemText, candidate.itemTokens, searchTimer);
-                const int itemScoreWithBonus = (itemScore > 0) ? (itemScore + 500) : 0;
+                const int itemScore = calculateFuzzyScore(query, queryTokens, itemText, candidate.itemTokens, searchTimer, /*applyLeafBonus=*/true);
 
                 const QString &evalPath = ignoreTopLevel ? candidate.evalPath : candidate.fullPath;
                 const QStringList &evalTokens = ignoreTopLevel ? candidate.evalTokens : candidate.fullTokens;
                 const int pathScore = calculateFuzzyScore(query, queryTokens, evalPath, evalTokens, searchTimer);
 
-                candidateScore = std::max(itemScoreWithBonus, pathScore);
+                candidateScore = std::max(itemScore, pathScore);
                 match = (candidateScore > 0);
             }
         } else {
