@@ -16,7 +16,7 @@ Wayland, GTK apps don't export the menu in a KDE-friendly way. You need to
 start them with `GDK_BACKEND=x11` environment variable or you can try the
 experimental 
 [appmenu-gtk-module-wayland](https://github.com/guiodic/appmenu-gtk-module-wayland)
-(GTK3 only).
+(GTK3/4).
 
 Hold `Alt` to show menu mnemonics; press the indicated letter to open a menu.
 
