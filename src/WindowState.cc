@@ -260,7 +260,7 @@ static QVariantMap readWindowStateImpl(const QString &key, const QString &scope,
 {
     if (key.isEmpty() || scope.isEmpty()) return {};
     const auto config = stateConfig();
-    const auto groups = KConfigGroup(config, key).group(QStringLiteral("Configurations"));
+    auto groups = KConfigGroup(config, key).group(QStringLiteral("Configurations"));
     const auto group = groups.group(scope);
     const auto read = [](const KConfigGroup &entry) {
         return positionState(QJsonDocument::fromJson(entry.readEntry("State", QByteArray())).object().toVariantMap());
@@ -268,8 +268,12 @@ static QVariantMap readWindowStateImpl(const QString &key, const QString &scope,
     if (group.hasKey("State")) return read(group);
     if (useCurrentLegacy) legacyScope = WindowStateScope::self()->legacyFor(scope);
     if (legacyScope.isEmpty() || legacyScope == scope) return {};
-    const auto saved = read(groups.group(legacyScope));
-    if (migrateLegacy && !saved.isEmpty()) writeWindowState(key, saved, scope);
+    auto legacyGroup = groups.group(legacyScope);
+    const auto saved = read(legacyGroup);
+    if (migrateLegacy && !saved.isEmpty() && writeWindowState(key, saved, scope)) {
+        legacyGroup.deleteEntry("State");
+        syncConfig(config);
+    }
     return saved;
 }
 

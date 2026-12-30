@@ -2176,7 +2176,16 @@ private slots:
         QVERIFY(Material::readWindowState(key, scope).isEmpty());
         QCOMPARE(Material::readWindowState(key, scope, legacy), original);
         QCOMPARE(Material::readWindowState(key, scope), original);
-        QCOMPARE(Material::readWindowState(key, legacy), original);
+        QVERIFY(Material::readWindowState(key, legacy).isEmpty());
+        {
+            const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+            KConfig disk(config->name(), KConfig::SimpleConfig);
+            const auto groups = KConfigGroup(&disk, key).group("Configurations");
+            QVERIFY(groups.group(scope).hasKey("State"));
+            QVERIFY(!groups.group(legacy).hasKey("State"));
+        }
+        // A pre-existing current entry must take precedence without triggering migration.
+        QVERIFY(Material::writeWindowState(key, original, legacy));
         window.setProperty("frameGeometry", QRectF(200, 100, 800, 500));
         QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
         const auto updated = Material::readWindowState(key, scope);
