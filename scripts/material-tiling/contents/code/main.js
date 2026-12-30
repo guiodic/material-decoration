@@ -6,10 +6,18 @@ var materialTiling;
 (function () {
     "use strict";
     function excludeDecorationPopup(window) {
-        // Older KWin versions include internal QMenus in Overview and Grid.
-        if (window.popupWindow && window.caption === "com.github.guiodic.material-decoration.popup") {
-            window.skipSwitcher = true;
+        if (!window.popupWindow) return;
+
+        // KWin can append a suffix to caption or publish the title after windowAdded.
+        function ensureExcluded() {
+            const title = window.captionNormal === undefined ? window.caption : window.captionNormal;
+            if (title === "com.github.guiodic.material-decoration.popup" && !window.skipSwitcher) {
+                window.skipSwitcher = true;
+            }
         }
+        window.captionChanged.connect(ensureExcluded);
+        window.skipSwitcherChanged.connect(ensureExcluded);
+        ensureExcluded();
     }
     workspace.windowAdded.connect(excludeDecorationPopup);
     workspace.windowList().forEach(excludeDecorationPopup);
