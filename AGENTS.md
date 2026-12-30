@@ -34,12 +34,22 @@ cmake -S . -B build -DBUILD_TESTING=ON -DFORCE_X11=OFF
 cmake --build build -j"$(nproc)"
 ```
 
-Release / packaging build (matches CI):
+For platform-specific changes, also build the X11-only configuration in a separate directory.
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j"$(nproc)"
-cpack --config build/CPackConfig.cmake -B build
+cmake -S . -B build-x11 -DBUILD_TESTING=ON -DFORCE_X11=ON
+cmake --build build-x11 -j"$(nproc)"
+```
+
+For Ubuntu 26.04 release packages, use a separate Ninja build directory and the same CPack options as CI. Set `VERSION` to the release tag without its leading `v`. For snapshot versions, see [the packaging workflow](.github/workflows/ubuntu-26.04-build.yml).
+
+```sh
+: "${VERSION:?Set VERSION to the package version}"
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCPACK_PACKAGE_VERSION="$VERSION" \
+  -DCPACK_PACKAGE_FILE_NAME="material-decoration-${VERSION}-ubuntu26.04"
+cmake --build build-release -j"$(nproc)"
+cpack --config build-release/CPackConfig.cmake -B build-release
 ```
 
 Notable CMake options and generated `BuildConfig.h` macros (`src/BuildConfig.h.cmake`):
@@ -53,9 +63,10 @@ Preserve existing `#if HAVE_*` guards when changing platform- or KDecoration3-ve
 
 ## Testing
 
-Run the full registered suite:
+List the tests registered for this build, then run them.
 
 ```sh
+ctest --test-dir build -N
 ctest --test-dir build --output-on-failure
 ```
 
@@ -78,9 +89,13 @@ ctest --test-dir build -R '^(dbusmenuimporter|dbusmenustalelayout)$' --output-on
 
 In tests that call `KSharedConfig::sync()`, use `MaterialTest::syncConfig()` from `tests/KConfigSync.h`.
 
+### Visual checks
+
+For rendering changes, inspect active and inactive windows in a KWin session at integer and fractional scales (for example, 100% and 125%). Compare floating, tiled, and maximized windows. Check shadows, borders, and corners for clipping, gaps, or overlap at shared edges. Report any cases you could not verify.
+
 ## Code Style & Compatibility
 
-- **Formatting**: Follow `.clang-format` (4-space indentation, no tabs, `BreakBeforeBraces: WebKit` with `AfterFunction: true`, `PointerAlignment: Left`, `SortIncludes: true`, `ColumnLimit: 0`, `NamespaceIndentation: Inner`, `BreakBeforeBinaryOperators: All`). Note: `.clang-format` lists `Standard: Cpp11`, though the project compiles as C++20.
+- Follow the repository’s [clang-format configuration](.clang-format) for C++ formatting.
 - **Warnings**: Treat warnings as errors (`-Wall -Werror`). Do not leave unused variables, implicit sign mismatches, or deprecated API calls.
 - **Namespaces & naming**: Production code uses `namespace Material`; test helpers use `namespace MaterialTest`. Most files in `src/` and `tests/` use `.cc`/`.h`; `src/kcm/kcm.cpp` and `src/libdbusmenuqt/` use `.cpp`.
 - **KF6 `KConfig::sync()` deprecation**: `KConfig::sync()` is deprecated since KF 6.33 and breaks builds under `-Werror`. Guard sync calls with:
@@ -101,8 +116,8 @@ In tests that call `KSharedConfig::sync()`, use `MaterialTest::syncConfig()` fro
 - When adding or changing a setting, keep all of these in sync:
   1. `src/InternalSettingsSchema.kcfg`
   2. `copyInternalSettings()` in `src/ExceptionList.cc`
-  3. `SettingsProvider::createMergedSettings()` in `src/SettingsProvider.cc` (if overridable by per-window exceptions)
-  4. `src/kcm/config.ui` and `src/kcm/kcm.cpp` (`setupConnections()`, `loadUIFromSettings()`, `save()`, `isChanged()`)
+  3. `src/kcm/config.ui` and `src/kcm/kcm.cpp` (`setupConnections()`, `loadUIFromSettings()`, `save()`, `isChanged()`)
+- For per-window overrides, also update `ExceptionMask` in `src/ExceptionList.h` (preserve existing bit values), load and save the override in `src/kcm/ExceptionDialog.cc`, and apply it in `SettingsProvider::createMergedSettings()` in `src/SettingsProvider.cc`.
 - Exception matching and overrides are covered by `menucolorssettings`, `outlinesettings`, and `decorationstate`.
 
 ### Localization (`i18n`)
@@ -113,7 +128,7 @@ In tests that call `KSharedConfig::sync()`, use `MaterialTest::syncConfig()` fro
 ### KWin Script Bridge & Popup Exclusion
 - `src/TilingController.cc` invokes synchronous JS entry points in `scripts/material-tiling/contents/code/main.js`: `materialRestoreWindowState`, `materialPrepareWindowState`, and `materialTiling`.
 - Both `NavigableMenu` (`src/NavigableMenu.cc`) and `TilingPopup` (`src/TilingPopup.cc`) set window title `com.github.guiodic.material-decoration.popup`. `scripts/material-tiling/contents/code/main.js` matches that exact title to set `window.skipSwitcher = true` and exclude Material popups from KWin Overview and Grid. Do not change this string on only one side.
-- Whenever modifying `scripts/material-tiling/contents/code/main.js`, update and run `tests/TilingScriptTest.js`.
+- Run `node tests/TilingScriptTest.js` after every change to `scripts/material-tiling/contents/code/main.js`. Add or update tests when behavior changes.
 
 ### Window Restoration
 - Wayland-only (excluded on X11/XWayland) and requires the `material-tiling` KWin script.
