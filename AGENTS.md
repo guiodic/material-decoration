@@ -138,7 +138,8 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
 
 ### Bundled `libdbusmenuqt`
 - `src/libdbusmenuqt/` contains local Qt 6 fixes, generation-based stale-reply rejection, lazy submenu loading, KDE section-heading sync, and strict node/action decoding limits (1,000 direct children/menu, 5,000 actions total, 5,001-node layout decode budget).
-- Do not replace it with upstream code without verifying every behavior in `src/libdbusmenuqt/README` and running `dbusmenuimporter` and `dbusmenustalelayout`.
+- Never replace the locally maintained version of `libdbusmenuqt` with the upstream version.
+- When modifying the local library, verify the behaviors documented in `src/libdbusmenuqt/README` and run `dbusmenuimporter` and `dbusmenustalelayout`.
 
 ### Plugin & Script IDs
 Keep these stable unless explicitly asked to change them:
