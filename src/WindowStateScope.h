@@ -8,7 +8,7 @@
 
 namespace Material
 {
-QString windowConfigurationScope(const QObject *workspace);
+QString windowConfigurationScope(const QObject *workspace, bool legacy = false);
 
 // Keeps a stable topology identity while KWin updates outputs and evacuates
 // windows. Snapshotting happens only on configuration changes, not on moves.
@@ -18,6 +18,7 @@ class WindowStateScope : public QObject
 public:
     static WindowStateScope *self();
     QString current();
+    QString legacyFor(const QString &scope);
     void retain();
     void release();
 
@@ -37,6 +38,8 @@ private:
     QPointer<QObject> m_workspace;
     QSet<QObject *> m_watched;
     QString m_scope;
+    QString m_legacyScope;
+    QVariantMap m_legacyContext;
     QVariantMap m_origins;
     bool m_changing = false;
     int m_users = 0;

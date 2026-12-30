@@ -1599,6 +1599,54 @@ private slots:
             QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toDouble(), 120);
         }
     }
+    void legacyMigrationRespectsConflict() {
+        auto kwin = KSharedConfig::openConfig("kwinrc");
+        auto plugins = kwin->group("Plugins");
+        const auto original = plugins.readEntry("rememberwindowpositionsEnabled", QVariant());
+        auto *provider = Material::SettingsProvider::self();
+        const auto restore = qScopeGuard([&] {
+            if (original.isValid()) plugins.writeEntry("rememberwindowpositionsEnabled", original);
+            else plugins.deleteEntry("rememberwindowpositionsEnabled");
+            MaterialTest::syncConfig(kwin);
+            provider->reconfigure();
+        });
+        plugins.writeEntry("rememberwindowpositionsEnabled", false);
+        MaterialTest::syncConfig(kwin);
+        provider->reconfigure();
+        ScopeWorkspace workspace;
+        QObject output;
+        output.setProperty("name", "A");
+        output.setProperty("geometry", QRect(0, 0, 1280, 800));
+        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QScopedValueRollback available(immediateAvailable, true);
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.LegacyConflict." + QUuid::createUuid().toString());
+        const auto key = Material::windowStateKey(&window);
+        MaterialTest::Bridge bridge;
+        auto decoration = std::make_unique<StateDecoration>(&window, &bridge);
+        Material::configureWindowState(decoration.get(), true);
+        window.map();
+        decoration.reset();
+        plugins.writeEntry("rememberwindowpositionsEnabled", true);
+        MaterialTest::syncConfig(kwin);
+        QTRY_VERIFY(provider->rememberWindowPositionsEnabled());
+        output.setProperty("geometry", QRect(0, 0, 1920, 1080));
+        const auto scope = Material::windowConfigurationScope(&workspace);
+        const auto legacy = Material::windowConfigurationScope(&workspace, true);
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), legacy));
+        const auto saved = Material::readWindowState(key, legacy);
+        QVERIFY(!saved.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
+        QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        QCOMPARE(Material::readWindowState(key, legacy), saved);
+        plugins.writeEntry("rememberwindowpositionsEnabled", false);
+        MaterialTest::syncConfig(kwin);
+        QTRY_VERIFY(!provider->rememberWindowPositionsEnabled());
+        window.close();
+        QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        QCOMPARE(Material::readWindowState(key, legacy), saved);
+    }
     void savesOnlyOnCloseAndSurvivesDecorationRemoval() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Close." + QUuid::createUuid().toString());
@@ -2043,6 +2091,20 @@ private slots:
         workspace.setProperty("desktopGridHeight", 1);
         const auto ab = Material::windowConfigurationScope(&workspace);
         QVERIFY(!ab.isEmpty());
+        a.setProperty("manufacturer", "New manufacturer");
+        a.setProperty("model", "New model");
+        a.setProperty("serialNumber", "New serial");
+        QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
+        a.setProperty("name", "C");
+        QVERIFY(Material::windowConfigurationScope(&workspace) != ab);
+        a.setProperty("name", "A");
+        a.setProperty("geometry", QRect(0, 0, 1024, 768));
+        QVERIFY(Material::windowConfigurationScope(&workspace) != ab);
+        a.setProperty("geometry", QRect(0, 0, 1280, 800));
+        a.setProperty("devicePixelRatio", 2.0);
+        QVERIFY(Material::windowConfigurationScope(&workspace) != ab);
+        a.setProperty("devicePixelRatio", 1.0);
+        QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&b, &a}));
         QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
         workspace.setProperty("currentDesktop", QVariant::fromValue(&desktop));
@@ -2067,6 +2129,65 @@ private slots:
         QVERIFY(!Material::writeWindowState(unscoped, original, {}));
         QVERIFY(Material::readWindowState(key, {}).isEmpty());
         QVERIFY(!KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"))->hasGroup(unscoped));
+    }
+    void legacyScopeUsesStableTopologySnapshot() {
+        ScopeWorkspace workspace;
+        QObject output;
+        output.setProperty("name", "A");
+        output.setProperty("geometry", QRect(0, 0, 1280, 800));
+        output.setProperty("serialNumber", "Original");
+        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        const auto scope = tracker->current();
+        const auto legacy = Material::windowConfigurationScope(&workspace, true);
+        QCOMPARE(scope, Material::windowConfigurationScope(&workspace));
+        output.setProperty("serialNumber", "Replacement");
+        QVERIFY(Material::windowConfigurationScope(&workspace, true) != legacy);
+        QCOMPARE(tracker->legacyFor(scope), legacy);
+        QCOMPARE(tracker->legacyFor(scope), legacy);
+        QVERIFY(tracker->legacyFor(scope + "-unrelated").isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(tracker, "changed", Qt::DirectConnection));
+        QCOMPARE(tracker->current(), scope);
+        QCOMPARE(tracker->legacyFor(scope), Material::windowConfigurationScope(&workspace, true));
+    }
+    void migratesLegacyConfigurationState() {
+        ScopeWorkspace workspace;
+        QObject output;
+        output.setProperty("name", "A");
+        output.setProperty("geometry", QRect(0, 0, 1280, 800));
+        output.setProperty("manufacturer", "Original");
+        output.setProperty("model", "Model");
+        output.setProperty("serialNumber", "Serial");
+        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+        const auto scope = Material::windowConfigurationScope(&workspace);
+        const auto legacy = Material::windowConfigurationScope(&workspace, true);
+        QVERIFY(!scope.isEmpty());
+        QVERIFY(!legacy.isEmpty());
+        QVERIFY(scope != legacy);
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.Migration." + QUuid::createUuid().toString());
+        const auto key = Material::windowStateKey(&window);
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), legacy));
+        const auto original = Material::readWindowState(key, legacy);
+        QVERIFY(!original.isEmpty());
+        QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        QCOMPARE(Material::readWindowState(key, scope, legacy), original);
+        QCOMPARE(Material::readWindowState(key, scope), original);
+        QCOMPARE(Material::readWindowState(key, legacy), original);
+        window.setProperty("frameGeometry", QRectF(200, 100, 800, 500));
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
+        const auto updated = Material::readWindowState(key, scope);
+        QVERIFY(updated != original);
+        QCOMPARE(Material::readWindowState(key, scope, legacy), updated);
+        QCOMPARE(Material::readWindowState(key, legacy), original);
+        output.setProperty("serialNumber", "Replacement");
+        QCOMPARE(Material::windowConfigurationScope(&workspace), scope);
+        QVERIFY(Material::windowConfigurationScope(&workspace, true) != legacy);
+        QCOMPARE(Material::readWindowState(key, scope, Material::windowConfigurationScope(&workspace, true)), updated);
+        QVERIFY(Material::readWindowState(key + "-missing", scope, legacy).isEmpty());
     }
     void reloadsStateWhenOpeningConfigurationChanges_data() {
         QTest::addColumn<int>("phase");

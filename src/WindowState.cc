@@ -256,12 +256,32 @@ QVariantMap captureWindowState(const QObject *window)
     return state;
 }
 
-QVariantMap readWindowState(const QString &key, const QString &scope)
+static QVariantMap readWindowStateImpl(const QString &key, const QString &scope, QString legacyScope, bool useCurrentLegacy, bool migrateLegacy)
 {
     if (key.isEmpty() || scope.isEmpty()) return {};
-    const auto group = KConfigGroup(stateConfig(), key).group(QStringLiteral("Configurations")).group(scope);
-    const auto state = QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object().toVariantMap();
-    return positionState(state);
+    const auto config = stateConfig();
+    const auto groups = KConfigGroup(config, key).group(QStringLiteral("Configurations"));
+    const auto group = groups.group(scope);
+    const auto read = [](const KConfigGroup &entry) {
+        return positionState(QJsonDocument::fromJson(entry.readEntry("State", QByteArray())).object().toVariantMap());
+    };
+    if (group.hasKey("State")) return read(group);
+    if (useCurrentLegacy) legacyScope = WindowStateScope::self()->legacyFor(scope);
+    if (legacyScope.isEmpty() || legacyScope == scope) return {};
+    const auto saved = read(groups.group(legacyScope));
+    if (migrateLegacy && !saved.isEmpty()) writeWindowState(key, saved, scope);
+    return saved;
+}
+
+QVariantMap readWindowState(const QString &key, const QString &scope, const QString &legacyScope)
+{
+    return readWindowStateImpl(key, scope, legacyScope, false, true);
+}
+
+static QVariantMap readCurrentWindowState(const QString &key, const QString &scope)
+{
+    return readWindowStateImpl(key, scope, {}, true,
+        !SettingsProvider::self()->rememberWindowPositionsEnabled());
 }
 
 bool writeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync)
@@ -372,7 +392,7 @@ public:
                 m_saveAllowed.insert(currentScope, true);
                 rememberNormalSize();
                 updateTile();
-                const auto saved = readWindowState(windowStateKey(m_window), currentScope);
+                const auto saved = readCurrentWindowState(windowStateKey(m_window), currentScope);
                 const auto tile = saved.value("tile").toMap();
                 if (!tile.isEmpty()) {
                     const auto match = matchesSavedWindowState(decoration, saved);
@@ -653,13 +673,13 @@ private:
             m_stateScope = scope;
             m_stateKey = key;
         }
-        if (m_state.isEmpty()) m_state = readWindowState(key, scope);
+        if (m_state.isEmpty()) m_state = readCurrentWindowState(key, scope);
         if (!m_saveAllowed.contains(scope)) m_saveAllowed.insert(scope, m_state.isEmpty());
     }
     void rememberSavePermission(const QString &scope)
     {
         if (!m_saveAllowed.contains(scope)) {
-            m_saveAllowed.insert(scope, readWindowState(windowStateKey(m_window), scope).isEmpty());
+            m_saveAllowed.insert(scope, readCurrentWindowState(windowStateKey(m_window), scope).isEmpty());
         }
     }
     bool canSave(const QString &scope)

@@ -15,14 +15,18 @@ namespace Material
 {
 namespace
 {
-QVariantMap configuration(const QObject *workspace)
+QVariantMap configuration(const QObject *workspace, bool legacy = false)
 {
     if (!workspace) return {};
     QVariantList screens;
     for (const auto &value : workspace->property("screens").toList()) {
         if (auto *screen = value.value<QObject *>()) {
             auto row = windowRectangle(screen->property("geometry"));
-            for (const char *name : {"name", "manufacturer", "model", "serialNumber"}) row.insert(QLatin1String(name), screen->property(name).toString());
+            row.insert("name", screen->property("name").toString());
+            if (legacy) {
+                for (const char *name : {"manufacturer", "model", "serialNumber"})
+                    row.insert(QLatin1String(name), screen->property(name).toString());
+            }
             const auto scale = screen->property("devicePixelRatio");
             row.insert("scale", scale.isValid() ? scale.toDouble() : 1.0);
             screens.append(row);
@@ -60,9 +64,9 @@ void connectNamed(QObject *sender, const char *name, QObject *receiver, const ch
 }
 }
 
-QString windowConfigurationScope(const QObject *workspace)
+QString windowConfigurationScope(const QObject *workspace, bool legacy)
 {
-    return signature(configuration(workspace));
+    return signature(configuration(workspace, legacy));
 }
 
 WindowStateScope::WindowStateScope(QObject *parent) : QObject(parent) {}
@@ -88,6 +92,8 @@ void WindowStateScope::release()
     m_wrapper = nullptr;
     m_workspace = nullptr;
     m_scope.clear();
+    m_legacyScope.clear();
+    m_legacyContext.clear();
     m_origins.clear();
     m_changing = false;
 }
@@ -96,6 +102,13 @@ QString WindowStateScope::current()
 {
     if (m_users) attach();
     return m_scope;
+}
+
+QString WindowStateScope::legacyFor(const QString &scope)
+{
+    if (scope.isEmpty() || scope != m_scope) return {};
+    if (m_legacyScope.isEmpty()) m_legacyScope = signature(m_legacyContext);
+    return m_legacyScope;
 }
 
 void WindowStateScope::attach()
@@ -141,9 +154,21 @@ void WindowStateScope::changing()
 void WindowStateScope::changed()
 {
     if (!m_wrapper) return;
-    const auto context = configuration(m_wrapper);
+    // Capture both identities before KWin can change the topology again.
+    m_legacyContext = configuration(m_wrapper, true);
+    auto context = m_legacyContext;
+    auto screens = context.value("screens").toList();
+    for (auto &value : screens) {
+        auto row = value.toMap();
+        row.remove("manufacturer");
+        row.remove("model");
+        row.remove("serialNumber");
+        value = row;
+    }
+    if (!context.isEmpty()) context.insert("screens", screens);
     const auto previousScope = m_scope;
     m_scope = signature(context);
+    m_legacyScope.clear();
     m_origins.clear();
     for (const auto &value : context.value("screens").toList()) {
         const auto row = value.toMap();
