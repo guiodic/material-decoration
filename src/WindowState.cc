@@ -270,7 +270,7 @@ static QVariantMap readWindowStateImpl(const QString &key, const QString &scope,
     if (legacyScope.isEmpty() || legacyScope == scope) return {};
     auto legacyGroup = groups.group(legacyScope);
     const auto saved = read(legacyGroup);
-    if (migrateLegacy && !saved.isEmpty() && writeWindowState(key, saved, scope)) {
+    if (migrateLegacy && !saved.isEmpty() && writeWindowState(key, saved, scope) && group.hasKey("State")) {
         legacyGroup.deleteEntry("State");
         syncConfig(config);
     }
