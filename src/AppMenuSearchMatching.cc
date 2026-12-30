@@ -18,6 +18,8 @@
 #include "AppMenuSearchMatching.h"
 
 #include <QElapsedTimer>
+#include <QStringView>
+#include <QVarLengthArray>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -96,19 +98,15 @@ bool searchExpired(const QElapsedTimer &timer)
     return timer.isValid() && timer.nsecsElapsed() >= FUZZY_SEARCH_BUDGET_NS;
 }
 
+// Keep three rows inline for prefixes up to 64 UTF-16 code units.
+using DistanceRows = QVarLengthArray<int, 3 * (64 + 1)>;
+
 /**
  * @brief Bounded Damerau-Levenshtein distance calculation (insertions, deletions, substitutions, transpositions).
  * Returns distance if <= maxDistance, otherwise returns maxDistance + 1.
- *
- * Takes three caller-provided scratch row buffers of at least
- * (MAX_DISTANCE_TOKEN_LENGTH + 1) ints each so that this hot kernel performs
- * no heap allocations; buffers are fully initialized by the kernel itself and
- * must not be reused concurrently from multiple threads.
  */
-constexpr int MAX_DISTANCE_TOKEN_LENGTH = 64;
-
-int boundedDamerauLevenshtein(const QString &s1, const QString &s2, int maxDistance, const QElapsedTimer &searchTimer,
-                              int *rowBuf0, int *rowBuf1, int *rowBuf2)
+static int damerauLevenshteinDistance(QStringView s1, QStringView s2, int maxDistance,
+                                      const QElapsedTimer &searchTimer, DistanceRows &rows)
 {
     const int len1 = s1.length();
     const int len2 = s2.length();
@@ -122,13 +120,15 @@ int boundedDamerauLevenshtein(const QString &s1, const QString &s2, int maxDista
     if (len2 == 0) {
         return len1 <= maxDistance ? len1 : maxDistance + 1;
     }
-    if (len2 > MAX_DISTANCE_TOKEN_LENGTH || len1 > MAX_DISTANCE_TOKEN_LENGTH) {
-        return maxDistance + 1;
-    }
 
-    int *row0 = rowBuf0;
-    int *row1 = rowBuf1;
-    int *row2 = rowBuf2;
+    // Grow only when needed. Each row is written before it is read.
+    const qsizetype width = s2.size() + 1;
+    if (rows.size() < 3 * width) {
+        rows.resize(3 * width);
+    }
+    int *row0 = rows.data();
+    int *row1 = row0 + width;
+    int *row2 = row1 + width;
 
     for (int j = 0; j <= len2; ++j) {
         row1[j] = j;
@@ -218,13 +218,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
     const int numQ = queryTokens.size();
     const int numT = targetTokens.size();
 
-    // Small fixed-size scratch rows for the edit-distance kernel live on the
-    // stack and are reused across all pairwise comparisons below, avoiding
-    // three heap allocations per (query token, target prefix) comparison.
-    // This scoring loop is the hot path of menu search.
-    std::array<int, MAX_DISTANCE_TOKEN_LENGTH + 1> scratchRow0{};
-    std::array<int, MAX_DISTANCE_TOKEN_LENGTH + 1> scratchRow1{};
-    std::array<int, MAX_DISTANCE_TOKEN_LENGTH + 1> scratchRow2{};
+    DistanceRows rows;
 
     // Pre-calculate pairwise match scores between each query token and target token
     const std::size_t allocSize = static_cast<std::size_t>(numQ) * static_cast<std::size_t>(numT);
@@ -256,8 +250,7 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
 
                 int minDist = maxDist + 1;
                 for (int compLen = minCompLen; compLen <= maxCompLen; ++compLen) {
-                    const int dist = boundedDamerauLevenshtein(qToken, tToken.left(compLen), maxDist, searchTimer,
-                                                               scratchRow0.data(), scratchRow1.data(), scratchRow2.data());
+                    const int dist = damerauLevenshteinDistance(qToken, QStringView(tToken).left(compLen), maxDist, searchTimer, rows);
                     if (dist < minDist) {
                         minDist = dist;
                     }

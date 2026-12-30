@@ -20,6 +20,15 @@ private slots:
         QTest::newRow("typo") << QStringLiteral("find replce") << QStringLiteral("Edit Find and Replace") << 1730;
         QTest::newRow("phrase") << QStringLiteral("open recent") << QStringLiteral("File Open Recent Documents") << 11590;
         QTest::newRow("no-match") << QStringLiteral("zzzzzz") << QStringLiteral("File Save As") << 0;
+        for (int length : {63, 64, 65, 66}) {
+            const QString label(length, QLatin1Char('a'));
+            QString query = label;
+            query[32] = QLatin1Char('b');
+            QTest::addRow("typo-%d", length) << query << label << (250 + 30 * length);
+        }
+        QString label(65, QLatin1Char('a'));
+        label[30] = QLatin1Char('b');
+        QTest::newRow("insert-at-inline-boundary") << QString(64, QLatin1Char('a')) << label << 2170;
     }
     void preservesScores()
     {
