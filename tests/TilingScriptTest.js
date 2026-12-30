@@ -62,17 +62,36 @@ function fixture(extraWindows = []) {
 }
 {
     const caption = 'com.github.guiodic.material-decoration.popup';
-    const existing = {caption, popupWindow: true, skipSwitcher: false};
-    const unrelated = {caption: 'Another popup', popupWindow: true, skipSwitcher: false};
+    function popup(title) {
+        function signal() {
+            return {connect(callback) { this.emit = callback; }};
+        }
+        let skipped = false;
+        return {caption: title, popupWindow: true, captionChanged: signal(), skipSwitcherChanged: signal(),
+            get skipSwitcher() { return skipped; },
+            set skipSwitcher(value) { skipped = value; this.skipSwitcherChanged.emit(); }};
+    }
+    const existing = popup(caption);
+    const unrelated = popup('Another popup');
     const normal = {caption, popupWindow: false, skipSwitcher: false};
     const f = fixture([existing, unrelated, normal]);
     assert.equal(existing.skipSwitcher, true, 'handle menus already open when the script starts');
     assert.equal(unrelated.skipSwitcher, false);
     assert.equal(normal.skipSwitcher, false);
-    const added = {caption, popupWindow: true, skipSwitcher: false};
+    const added = popup(caption);
     f.workspace.windowAdded.callback(added);
     assert.equal(added.skipSwitcher, true, 'exclude newly opened Material popups');
-    f.workspace.windowAdded.callback(unrelated);
+    added.skipSwitcher = false;
+    assert.equal(added.skipSwitcher, true, 'restore exclusion if KWin resets the flag');
+    const late = popup('');
+    f.workspace.windowAdded.callback(late);
+    assert.equal(late.skipSwitcher, false);
+    late.captionNormal = caption;
+    late.caption = caption + ' <2>';
+    late.captionChanged.emit();
+    assert.equal(late.skipSwitcher, true, 'recognize a late title with a KWin suffix');
+    unrelated.captionChanged.emit();
+    unrelated.skipSwitcher = false;
     f.workspace.windowAdded.callback(normal);
     assert.equal(unrelated.skipSwitcher, false);
     assert.equal(normal.skipSwitcher, false);
