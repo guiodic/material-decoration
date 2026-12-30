@@ -171,6 +171,11 @@ cmake -B build . # add this for SonicDE: -DFORCE_X11=ON
 cmake --build build -j$(nproc)
 sudo cmake --install build
 ```
+
+New builds with Makefiles or Ninja default to `Release`. To select a different
+profile, pass e.g. `-DCMAKE_BUILD_TYPE=Debug` to CMake. Existing build directories
+keep their configured profile.
+
 NOTE 1: the master branch is aligned with the latest Plasma version but it is
 compatible with Plasma 6.5+. For earlier ones, see the other (ummantained)
 branches.

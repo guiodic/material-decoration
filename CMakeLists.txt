@@ -1,6 +1,11 @@
 cmake_minimum_required (VERSION 3.16.0)
 project (material-decoration)
 
+# Set the default before KDECompilerSettings selects Debug for Git checkouts.
+if(NOT CMAKE_CONFIGURATION_TYPES AND "${CMAKE_BUILD_TYPE}" STREQUAL "")
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 option(BUILD_TESTING "Build tests" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
