@@ -118,6 +118,7 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
   2. `copyInternalSettings()` in `src/ExceptionList.cc`
   3. `src/kcm/config.ui` and `src/kcm/kcm.cpp` (`setupConnections()`, `loadUIFromSettings()`, `save()`, `isChanged()`)
 - For per-window overrides, also update `ExceptionMask` in `src/ExceptionList.h` (preserve existing bit values), load and save the override in `src/kcm/ExceptionDialog.cc`, and apply it in `SettingsProvider::createMergedSettings()` in `src/SettingsProvider.cc`.
+- In `src/ExceptionList.cc`, write each new override explicitly in `ExceptionList::writeConfig()` and read it back in `ExceptionList::readConfig()`. Saving recreates the exception groups, so verify that both the mask and the chosen value survive a save and reload.
 - Exception matching and overrides are covered by `menucolorssettings`, `outlinesettings`, and `decorationstate`.
 
 ### Localization (`i18n`)
