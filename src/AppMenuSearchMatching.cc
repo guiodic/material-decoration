@@ -99,8 +99,16 @@ bool searchExpired(const QElapsedTimer &timer)
 /**
  * @brief Bounded Damerau-Levenshtein distance calculation (insertions, deletions, substitutions, transpositions).
  * Returns distance if <= maxDistance, otherwise returns maxDistance + 1.
+ *
+ * Takes three caller-provided scratch row buffers of at least
+ * (MAX_DISTANCE_TOKEN_LENGTH + 1) ints each so that this hot kernel performs
+ * no heap allocations; buffers are fully initialized by the kernel itself and
+ * must not be reused concurrently from multiple threads.
  */
-static int damerauLevenshteinDistance(const QString &s1, const QString &s2, int maxDistance, const QElapsedTimer &searchTimer)
+constexpr int MAX_DISTANCE_TOKEN_LENGTH = 64;
+
+int boundedDamerauLevenshtein(const QString &s1, const QString &s2, int maxDistance, const QElapsedTimer &searchTimer,
+                              int *rowBuf0, int *rowBuf1, int *rowBuf2)
 {
     const int len1 = s1.length();
     const int len2 = s2.length();
@@ -114,15 +122,13 @@ static int damerauLevenshteinDistance(const QString &s1, const QString &s2, int 
     if (len2 == 0) {
         return len1 <= maxDistance ? len1 : maxDistance + 1;
     }
+    if (len2 > MAX_DISTANCE_TOKEN_LENGTH || len1 > MAX_DISTANCE_TOKEN_LENGTH) {
+        return maxDistance + 1;
+    }
 
-    // Three row buffers rotated via pointers to avoid vector allocations/copies
-    std::vector<int> r0(len2 + 1, 0);
-    std::vector<int> r1(len2 + 1, 0);
-    std::vector<int> r2(len2 + 1, 0);
-
-    int *row0 = r0.data();
-    int *row1 = r1.data();
-    int *row2 = r2.data();
+    int *row0 = rowBuf0;
+    int *row1 = rowBuf1;
+    int *row2 = rowBuf2;
 
     for (int j = 0; j <= len2; ++j) {
         row1[j] = j;
@@ -212,6 +218,14 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
     const int numQ = queryTokens.size();
     const int numT = targetTokens.size();
 
+    // Small fixed-size scratch rows for the edit-distance kernel live on the
+    // stack and are reused across all pairwise comparisons below, avoiding
+    // three heap allocations per (query token, target prefix) comparison.
+    // This scoring loop is the hot path of menu search.
+    std::array<int, MAX_DISTANCE_TOKEN_LENGTH + 1> scratchRow0{};
+    std::array<int, MAX_DISTANCE_TOKEN_LENGTH + 1> scratchRow1{};
+    std::array<int, MAX_DISTANCE_TOKEN_LENGTH + 1> scratchRow2{};
+
     // Pre-calculate pairwise match scores between each query token and target token
     const std::size_t allocSize = static_cast<std::size_t>(numQ) * static_cast<std::size_t>(numT);
     std::vector<int> pairwiseScores(allocSize, 0);
@@ -242,7 +256,8 @@ int calculateFuzzyScore(const QString &pattern, const QStringList &queryTokens, 
 
                 int minDist = maxDist + 1;
                 for (int compLen = minCompLen; compLen <= maxCompLen; ++compLen) {
-                    const int dist = damerauLevenshteinDistance(qToken, tToken.left(compLen), maxDist, searchTimer);
+                    const int dist = boundedDamerauLevenshtein(qToken, tToken.left(compLen), maxDist, searchTimer,
+                                                               scratchRow0.data(), scratchRow1.data(), scratchRow2.data());
                     if (dist < minDist) {
                         minDist = dist;
                     }
