@@ -883,3 +883,31 @@ msgstr "Gespeichertes Andocken an Bildschirmrändern oder benutzerdefinierte Kac
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "Die Fensterverwaltung ist deaktiviert, solange Remember Window Positions in den KWin-Skripten aktiviert ist."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Optional"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Fenster-Tag oder -Rolle:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Geben Sie das Wayland-Tag oder die Fensterrolle unter X11/XWayland ein. Der Wert muss genau übereinstimmen, einschließlich der Groß- und Kleinschreibung. Lassen Sie das Feld leer, um alle Fenster der Klasse einzuschließen."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (Klasse, Tag oder Rolle: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Auch Tag oder Rolle abgleichen: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material konnte das Fenster-Tag nicht prüfen. Sie können es manuell eingeben."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Material dekoriert dieses Fenster derzeit nicht. Die Regel gilt nur, wenn Material das Fenster dekoriert."

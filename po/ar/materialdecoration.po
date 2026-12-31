@@ -1012,3 +1012,31 @@ msgstr "استعد التثبيت المحفوظ على الحواف أو الت
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "تُعطَّل إدارة النوافذ أثناء تفعيل Remember Window Positions في سكربتات KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "اختياري"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "وسم النافذة أو دورها:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "أدخل وسم Wayland أو دور النافذة في X11/XWayland. يتطلب هذا الحقل تطابقًا تامًا مع مراعاة حالة الأحرف. اتركه فارغًا لمطابقة أي نافذة من هذه الفئة."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (الفئة، الوسم أو الدور: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "طابق أيضًا الوسم أو الدور: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "تعذّر على Material التحقق من وسم النافذة. يمكنك إدخاله يدويًا."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "لا يزيّن Material هذه النافذة حاليًا. لا تنطبق القاعدة إلا عندما يزيّنها Material."

@@ -1021,3 +1021,31 @@ msgstr "Rejesha upachikaji kwenye kingo au mpangilio maalumu wa vigae uliohifadh
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "Usimamizi wa madirisha umezimwa wakati Remember Window Positions imewashwa katika hati za KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Si lazima"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Lebo au jukumu la dirisha:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Weka lebo ya Wayland au jukumu la dirisha la X11/XWayland. Thamani lazima ilingane kikamilifu, hata kwa herufi kubwa na ndogo. Acha sehemu hii wazi ili kujumuisha madirisha yote ya darasa hili."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (darasa, lebo au jukumu: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Linganisha pia lebo au jukumu: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material haikuweza kukagua lebo ya dirisha. Unaweza kuiweka mwenyewe."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Material haipambi dirisha hili kwa sasa. Kanuni hii inatumika tu wakati Material inapopamba dirisha hili."

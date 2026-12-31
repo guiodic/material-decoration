@@ -903,3 +903,31 @@ msgstr "Restaurar el ajuste a los bordes o la disposición en mosaicos personali
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "La gestión de ventanas está desactivada mientras Remember Window Positions esté activado en los scripts de KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Opcional"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Etiqueta o rol de la ventana:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Introduzca la etiqueta de Wayland o el rol de la ventana en X11/XWayland. El valor debe coincidir exactamente, respetando las mayúsculas y minúsculas. Deje el campo vacío para incluir todas las ventanas de la clase."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (clase, etiqueta o rol: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Comprobar también la etiqueta o el rol: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material no ha podido comprobar la etiqueta de la ventana. Puede introducirla manualmente."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Material no está decorando esta ventana. La regla solo se aplica cuando Material la decora."

@@ -877,3 +877,31 @@ msgstr "重新打开窗口时恢复已保存的边缘贴靠或自定义平铺状
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "在 KWin 脚本中启用 Remember Window Positions 时，窗口管理将被禁用。"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "可选"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "窗口标签或角色："
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "请输入 Wayland 标签或 X11/XWayland 窗口角色。此字段始终要求完全匹配，并区分大小写。留空时将匹配该类的所有窗口。"
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1（类，标签或角色：%2）"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "同时匹配标签或角色：%1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material 无法检查窗口标签。您可以手动输入。"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "此窗口当前未使用 Material 窗口装饰。仅当窗口使用 Material 装饰时，此规则才会生效。"

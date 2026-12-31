@@ -1008,3 +1008,31 @@ msgstr "Pencere yeniden açıldığında kayıtlı kenara yapıştırma veya öz
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "KWin Betiklerinde Remember Window Positions etkinken pencere yönetimi devre dışıdır."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "İsteğe bağlı"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Pencere etiketi veya rolü:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Wayland etiketini veya X11/XWayland pencere rolünü girin. Bu alanda her zaman büyük/küçük harf duyarlı tam eşleşme aranır. Sınıftaki tüm pencereleri kapsamak için alanı boş bırakın."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (sınıf, etiket veya rol: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Etiketi veya rolü de eşleştir: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material pencere etiketini denetleyemedi. Etiketi elle girebilirsiniz."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Bu pencereyi şu anda Material süslemiyor. Kural yalnızca pencereyi Material süslediğinde uygulanır."

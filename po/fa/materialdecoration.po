@@ -1030,3 +1030,31 @@ msgstr "هنگام باز کردن دوبارهٔ پنجره، چسبیدن به
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "وقتی Remember Window Positions در اسکریپت‌های KWin فعال است، مدیریت پنجره‌ها غیرفعال می‌شود."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "اختیاری"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "برچسب یا نقش پنجره:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "برچسب Wayland یا نقش پنجره در X11/XWayland را وارد کنید. مقدار باید همیشه با رعایت بزرگی و کوچکی حروف دقیقاً مطابقت داشته باشد. برای گنجاندن همهٔ پنجره‌های این رده، این فیلد را خالی بگذارید."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (رده، برچسب یا نقش: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "برچسب یا نقش نیز بررسی شود: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material نتوانست برچسب پنجره را بررسی کند. می‌توانید آن را دستی وارد کنید."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "این پنجره در حال حاضر با Material تزیین نمی‌شود. این قاعده تنها زمانی اعمال می‌شود که Material پنجره را تزیین کند."
