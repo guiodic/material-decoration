@@ -32,11 +32,15 @@ actions (those that are greyed out) in the search results.
 For a **Window Class** exception, use **Window tag or role** to limit the
 rule to a specific kind of window. Enter the Wayland tag or the X11/XWayland
 `WM_WINDOW_ROLE`. In **Detect Window Properties**, select **Also match tag or role**
-to use the detected value. If KWin omits both values, the dialog asks the running
-Material decoration for the selected window’s tag over D-Bus. This works without
-the tiling script. You can still enter the value manually when Material is inactive
-or the window uses client-side decorations. The rule only takes effect when
-Material decorates the window.
+to use the detected value. If KWin omits both values, the dialog asks Material
+for the tag over D-Bus. If detection is inconclusive, the dialog keeps any
+manually entered filter. A confirmed empty tag or an unchecked **Also match
+tag or role** box clears the filter.
+
+For both class and title rules, the dialog warns you if Material reports that
+it is not decorating the selected window. You can still save the rule, but it
+only takes effect when Material decorates the window. Detection works without
+the tiling script.
 
 The tag or role always matches exactly, including case, even when the class uses substring matching.
 A window without a tag or role cannot match a rule that requires one. Leave

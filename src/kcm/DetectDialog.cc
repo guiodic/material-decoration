@@ -114,8 +114,8 @@ void DetectDialog::detectWindow()
         }
 
         const auto uuid = info.value(QStringLiteral("uuid")).toUuid();
-        if (!m_useTagOrRole || !m_tagOrRole.isEmpty() || uuid.isNull()) {
-            finishDetection();
+        if (uuid.isNull()) {
+            finishUnavailableLookup();
             return;
         }
 
@@ -127,16 +127,26 @@ void DetectDialog::detectWindow()
             lookup->deleteLater();
             const QDBusPendingReply<QVariantMap> result = *lookup;
             if (result.isError()) {
-                m_tagLookupFailed = true;
-                finishDetection(i18n("Material could not check the window tag. You can enter it manually."));
+                finishUnavailableLookup();
             } else if (result.value().isEmpty()) {
+                m_tagLookupFailed = m_tagOrRole.isEmpty();
                 finishDetection(i18n("Material is not decorating this window. The rule only applies when Material decorates it."));
+            } else if (!result.value().contains(QStringLiteral("tag"))) {
+                finishUnavailableLookup();
             } else {
-                m_tagOrRole = result.value().value(QStringLiteral("tag")).toString();
+                if (m_tagOrRole.isEmpty()) {
+                    m_tagOrRole = result.value().value(QStringLiteral("tag")).toString();
+                }
                 finishDetection();
             }
         });
     });
+}
+
+void DetectDialog::finishUnavailableLookup()
+{
+    m_tagLookupFailed = m_useTagOrRole && m_tagOrRole.isEmpty();
+    finishDetection(m_tagLookupFailed ? i18n("Material could not check the window tag. You can enter it manually.") : QString());
 }
 
 void DetectDialog::finishDetection(const QString &notice)

@@ -44,6 +44,7 @@ private slots:
     void detectWindow();
 
 private:
+    void finishUnavailableLookup();
     void finishDetection(const QString &notice = QString());
     QPushButton *m_okButton = nullptr;
     QCheckBox *m_useTagOrRole = nullptr;

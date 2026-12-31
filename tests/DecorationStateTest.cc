@@ -192,18 +192,36 @@ private slots:
         QVERIFY(untagged != unavailable);
         owner.setWindowTag(bridge, QStringLiteral("preferences"));
         picker.info.insert(QStringLiteral("uuid"), QUuid::createUuid().toString());
-        detect({});
+        detect({}, true);
+        const auto undecorated = dialog.findChild<QLabel *>()->text();
+        QVERIFY(undecorated != untagged);
+        QVERIFY(undecorated != unavailable);
+        picker.info.insert(QStringLiteral("role"), QStringLiteral("direct-role"));
+        detect(QStringLiteral("direct-role"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+        Material::DetectDialog titleDialog(false, nullptr);
+        QVERIFY(QMetaObject::invokeMethod(&titleDialog, "detectWindow"));
+        QTRY_COMPARE(titleDialog.findChild<QLabel *>()->text(), undecorated);
+        picker.info.remove(QStringLiteral("uuid"));
+        detect(QStringLiteral("direct-role"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), untagged);
+        picker.info.remove(QStringLiteral("role"));
+        detect({}, true);
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), unavailable);
         picker.info.insert(QStringLiteral("uuid"), id.toString(QUuid::WithoutBraces));
         detect(QStringLiteral("preferences"));
         picker.info.insert(QStringLiteral("role"), QStringLiteral("direct-role"));
         detect(QStringLiteral("direct-role"));
         picker.info.insert(QStringLiteral("tag"), QStringLiteral("direct-tag"));
         detect(QStringLiteral("direct-tag"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), untagged);
+        decoration.reset();
+        detect(QStringLiteral("direct-tag"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
         picker.info.remove(QStringLiteral("tag"));
         picker.info.remove(QStringLiteral("role"));
-        decoration.reset();
-        detect({});
-        QVERIFY(dialog.findChild<QLabel *>()->text() != untagged);
+        detect({}, true);
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
     }
 
     void inactiveTilingAccess_data()
