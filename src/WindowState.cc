@@ -676,8 +676,8 @@ private:
             m_prepared = false;
             m_prepareFailed = false;
             m_state.clear();
-            // Save permissions across screen configurations belong to one application and tag.
-            if (m_stateKey != key) m_saveAllowed.clear();
+            // KWin placement can grant permission before the first key is set.
+            if (!m_stateKey.isEmpty() && m_stateKey != key) m_saveAllowed.clear();
             m_stateScope = scope;
             m_stateKey = key;
         }

@@ -1478,7 +1478,7 @@ private slots:
     }
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
-        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-sibling-closed"})
+        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
@@ -1539,7 +1539,7 @@ private slots:
             saved.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 4}});
             QVERIFY(Material::writeWindowState(Material::windowStateKey(&target), saved, currentScope()));
         }
-        immediateAvailable = !delayedScript;
+        QScopedValueRollback availability(immediateAvailable, !delayedScript);
         const auto count = immediateRequests.size();
         Material::configureWindowState(&targetDecoration, true, true, true, false, keepPlacement);
         auto stacking = workspace.property("stackingOrder").toList();
@@ -1548,6 +1548,12 @@ private slots:
         target.map();
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
+            if (scenario == "kwin-placement-retry-target-closed") {
+                target.close();
+                const auto saved = Material::readWindowState(Material::windowStateKey(&target), currentScope());
+                QCOMPARE(saved.value("position").toMap(), (QVariantMap{{"x", 100}, {"y", 100}}));
+                return;
+            }
             if (scenario == "kwin-placement-retry-sibling-closed") {
                 source.close();
                 source.setProperty("deleted", true);
