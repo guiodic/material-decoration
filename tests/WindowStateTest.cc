@@ -255,7 +255,10 @@ private slots:
         QTest::newRow("policy-disabled") << false << QString("same") << false;
         QTest::newRow("first-window") << true << QString("none") << false;
         QTest::newRow("same-application") << true << QString("same") << true;
-        QTest::newRow("different-tags") << true << QString("tagged") << true;
+        QTest::newRow("same-tag") << true << QString("same-tag") << true;
+        QTest::newRow("different-tags") << true << QString("different-tags") << false;
+        QTest::newRow("only-sibling-tagged") << true << QString("sibling-tag") << false;
+        QTest::newRow("only-new-window-tagged") << true << QString("new-tag") << false;
         QTest::newRow("minimized-sibling") << true << QString("minimized") << true;
         QTest::newRow("resource-class-fallback") << true << QString("fallback") << true;
         QTest::newRow("other-application") << true << QString("different") << false;
@@ -282,7 +285,10 @@ private slots:
         setup(other, otherKind == "different" ? app + ".Other" : app);
         window.setProperty("desktops", originalDesktops);
         other.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&savedDesktop}));
-        if (otherKind == "tagged") other.setProperty("tag", "different-role");
+        if (otherKind == "same-tag" || otherKind == "different-tags" || otherKind == "new-tag")
+            window.setProperty("tag", "main");
+        if (otherKind == "same-tag") other.setProperty("tag", "main");
+        if (otherKind == "different-tags" || otherKind == "sibling-tag") other.setProperty("tag", "preferences");
         if (otherKind == "minimized") other.setProperty("minimized", true);
         if (otherKind == "deleted") other.setProperty("deleted", true);
         if (otherKind == "dialog") other.setProperty("normalWindow", false);
@@ -326,6 +332,7 @@ private slots:
         QTest::addColumn<bool>("userMoved");
         QTest::addColumn<bool>("restores");
         QTest::newRow("still-additional") << QString("none") << false << false;
+        QTest::newRow("late-tag") << QString("tag") << false << true;
         QTest::newRow("identity-changed") << QString("identity") << false << true;
         QTest::newRow("policy-disabled") << QString("policy") << false << true;
         QTest::newRow("sibling-closed") << QString("closed") << false << true;
@@ -350,9 +357,9 @@ private slots:
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true, false, true);
         if (userMoved) window.startInteraction();
-        if (change == "identity") {
-            const QString finalApp = app + ".Final";
-            window.setProperty("desktopFileName", finalApp);
+        if (change == "identity" || change == "tag") {
+            if (change == "tag") window.setProperty("tag", "preferences");
+            else window.setProperty("desktopFileName", QString(app + ".Final"));
             QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, currentScope()));
         }
         if (change == "policy") Material::configureWindowState(&decoration, true, true, true, false, false);

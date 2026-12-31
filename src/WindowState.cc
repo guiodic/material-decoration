@@ -628,11 +628,13 @@ private:
             if (workspaceAvailable) *workspaceAvailable = false;
             return false;
         }
+        // Match the same identity as windowStateKey without hashing every sibling.
+        const auto tag = m_window->property("tag").toString();
         for (const auto &entry : workspace->property("stackingOrder").toList()) {
             auto *other = entry.value<QObject *>();
             if (!other || other == m_window || !other->property("normalWindow").toBool()
                 || other->property("transient").toBool() || other->property("deleted").toBool()
-                || applicationId(other) != app) continue;
+                || applicationId(other) != app || other->property("tag").toString() != tag) continue;
             // Before the first frame this is provisional: identity, settings
             // and the set of open siblings can still change.
             m_retryTimer.stop();

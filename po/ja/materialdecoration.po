@@ -724,15 +724,13 @@ msgstr "同じアプリケーションの追加ウィンドウの配置を KWin 
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"同じアプリケーションの通常ウィンドウがすでに開いている場合、\n"
-"位置、画面、仮想デスクトップ、タイル配置を KWin に任せます。\n"
-"最初のウィンドウは引き続き保存された状態を復元します。\n"
+"同じアプリケーションで同じ Wayland タグを持つ追加のウィンドウは KWin が配置します。\n"
+"各タグの最初のウィンドウとタグのない最初のウィンドウは、保存された状態に戻ります。\n"
 "無効にすると、追加ウィンドウにも復元設定を適用し、\n"
 "重なるウィンドウは少しずつずらして配置します。"
 
