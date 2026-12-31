@@ -120,6 +120,7 @@ public:
 };
 
 static QList<QVariantMap> immediateRequests;
+static int immediateCalls = 0;
 static bool immediateAvailable = true;
 static bool immediateSucceeds = true;
 static std::function<void()> immediateHook;
@@ -153,6 +154,7 @@ WindowRestoreResult prepareWindowStateImmediately(KDecoration3::Decoration *deco
 }
 WindowRestoreResult restoreWindowStateImmediately(KDecoration3::Decoration *, const QVariantMap &state)
 {
+    ++immediateCalls;
     if (!immediateAvailable) return WindowRestoreResult::Unavailable;
     immediateRequests.append(state);
     if (immediateHook) immediateHook();
@@ -1478,12 +1480,13 @@ private slots:
     }
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
-        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag", "kwin-placement-retry-sibling-closed"})
+        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
+                                     "kwin-placement-retry-scope-change", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
         QFETCH(QString, scenario);
-        QObject workspace;
+        QObject output, workspace;
         if (scenario.startsWith("kwin-placement")) workspace.setProperty("screens", defaultWorkspace.property("screens"));
         QScopedValueRollback restoreWorkspace(testWorkspace, &workspace);
         KWin::WaylandWindow source, target;
@@ -1551,6 +1554,26 @@ private slots:
         target.map();
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
+            if (scenario == "kwin-placement-retry-scope-change") {
+                const auto before = currentScope();
+                output.setProperty("name", "replacement");
+                output.setProperty("geometry", QRect(0, 0, 1920, 1080));
+                workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+                const auto after = Material::windowConfigurationScope(&workspace);
+                QVERIFY(before != after);
+                const auto key = Material::windowStateKey(&target);
+                auto state = Material::captureWindowState(&target);
+                state.insert("position", QVariantMap{{"x", 400}, {"y", 300}});
+                QVERIFY(Material::writeWindowState(key, state, after));
+                const auto saved = Material::readWindowState(key, after);
+                QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
+                QCOMPARE(currentScope(), after);
+                const auto calls = immediateCalls;
+                QTRY_VERIFY(immediateCalls > calls);
+                target.close();
+                QCOMPARE(Material::readWindowState(key, after), saved);
+                return;
+            }
             if (lateTag || scenario == "kwin-placement-retry-target-closed") {
                 target.close();
                 const auto saved = Material::readWindowState(Material::windowStateKey(&target), currentScope());
