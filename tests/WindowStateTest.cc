@@ -369,6 +369,30 @@ private slots:
         QCOMPARE(immediateRequests.size() - count, restores ? 1 : 0);
         if (restores) QCOMPARE(immediateRequests.last().value("position"), saved.value("position"));
     }
+    void lateTagWithoutSavedStateAllowsSavingOnClose() {
+        const QString app = "org.example.StateTest.LateTag." + QUuid::createUuid().toString();
+        KWin::WaylandWindow window, other;
+        setup(window, app);
+        setup(other, app);
+        other.setProperty("tag", "main");
+        defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&other}));
+        const auto scope = currentScope();
+        const auto untagged = Material::windowStateKey(&window);
+        auto saved = Material::captureWindowState(&window);
+        saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
+        QVERIFY(Material::writeWindowState(untagged, saved, scope));
+
+        MaterialTest::Bridge bridge;
+        StateDecoration decoration(&window, &bridge);
+        Material::configureWindowState(&decoration, true, true, true, false, true);
+        window.setProperty("tag", "preferences");
+        const auto tagged = Material::windowStateKey(&window);
+        window.map();
+        const auto position = Material::captureWindowState(&window).value("position").toMap();
+        window.close();
+        QCOMPARE(Material::readWindowState(tagged, scope).value("position").toMap(), position);
+        QCOMPARE(Material::readWindowState(untagged, scope).value("position").toMap(), saved.value("position").toMap());
+    }
     void additionalWindowWaitsForWorkspace_data() {
         QTest::addColumn<bool>("sibling");
         QTest::addColumn<bool>("beforeMap");
