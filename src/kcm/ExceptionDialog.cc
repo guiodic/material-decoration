@@ -143,8 +143,8 @@ void ExceptionDialog::onDetectClicked()
         QString text;
         if (m_exceptionTypeCombo->currentIndex() == 1) { // Window Class
             text = dialog.windowClass();
-            if (!dialog.selectedTagOrRole().isEmpty()) {
-                m_tagOrRole->setText(dialog.selectedTagOrRole());
+            if (const auto tagOrRole = dialog.selectedTagOrRole()) {
+                m_tagOrRole->setText(*tagOrRole);
             }
         } else { // Window Title
             text = dialog.caption();

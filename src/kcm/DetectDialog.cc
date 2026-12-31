@@ -66,8 +66,11 @@ DetectDialog::DetectDialog(bool matchClass, QWidget *parent)
     connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
-QString DetectDialog::selectedTagOrRole() const
+std::optional<QString> DetectDialog::selectedTagOrRole() const
 {
+    if (m_tagLookupFailed) {
+        return std::nullopt;
+    }
     return m_useTagOrRole && m_useTagOrRole->isChecked() ? m_tagOrRole : QString();
 }
 
@@ -79,6 +82,7 @@ void DetectDialog::detectWindow()
     }
     m_okButton->setEnabled(false);
     m_tagOrRole.clear();
+    m_tagLookupFailed = false;
     m_detectButton->setEnabled(false);
     m_statusLabel->setText(i18n("Querying KWin for window information..."));
 
@@ -123,6 +127,7 @@ void DetectDialog::detectWindow()
             lookup->deleteLater();
             const QDBusPendingReply<QVariantMap> result = *lookup;
             if (result.isError()) {
+                m_tagLookupFailed = true;
                 finishDetection(i18n("Material could not check the window tag. You can enter it manually."));
             } else if (result.value().isEmpty()) {
                 finishDetection(i18n("Material is not decorating this window. The rule only applies when Material decorates it."));

@@ -19,6 +19,7 @@
 
 #include <QDialog>
 #include <QString>
+#include <optional>
 
 class QCheckBox;
 class QLabel;
@@ -33,7 +34,7 @@ class DetectDialog : public QDialog
 
 public:
     DetectDialog(bool matchClass, QWidget *parent);
-    QString selectedTagOrRole() const;
+    std::optional<QString> selectedTagOrRole() const;
     ~DetectDialog() override = default;
 
     QString windowClass() const { return m_windowClass; }
@@ -47,6 +48,7 @@ private:
     QPushButton *m_okButton = nullptr;
     QCheckBox *m_useTagOrRole = nullptr;
     QString m_tagOrRole;
+    bool m_tagLookupFailed = false;
     QLabel *m_statusLabel = nullptr;
     QPushButton *m_detectButton = nullptr;
 

@@ -162,19 +162,22 @@ private slots:
         Material::DetectDialog dialog(true, nullptr);
         auto *ok = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
         auto *option = dialog.findChild<QCheckBox *>();
-        const auto detect = [&](const QString &expected) {
+        const auto detect = [&](const QString &expected, bool lookupFailed = false) {
             QVERIFY(QMetaObject::invokeMethod(&dialog, "detectWindow"));
             QTRY_VERIFY(ok->isEnabled());
             QCOMPARE(dialog.windowClass(), QStringLiteral("editor"));
             QCOMPARE(dialog.caption(), QStringLiteral("Settings"));
-            QVERIFY(dialog.selectedTagOrRole().isEmpty());
+            const auto selection = dialog.selectedTagOrRole();
+            QCOMPARE(selection.has_value(), !lookupFailed);
+            const auto previous = QStringLiteral("preferences");
+            QCOMPARE(selection.value_or(previous), lookupFailed ? previous : QString());
             QCOMPARE(option->isHidden(), expected.isEmpty());
             if (!expected.isEmpty()) {
                 option->setChecked(true);
-                QCOMPARE(dialog.selectedTagOrRole(), expected);
+                QCOMPARE(dialog.selectedTagOrRole().value_or(QString()), expected);
             }
         };
-        detect({}); // No decoration service yet.
+        detect({}, true); // No decoration service yet.
         const auto unavailable = dialog.findChild<QLabel *>()->text();
         ExceptionWindow owner;
         owner.setProperty("internalId", id);
