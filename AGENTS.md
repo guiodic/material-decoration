@@ -120,7 +120,13 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
   3. `src/kcm/config.ui` and `src/kcm/kcm.cpp` (`setupConnections()`, `loadUIFromSettings()`, `save()`, `isChanged()`)
 - For per-window overrides, also update `ExceptionMask` in `src/ExceptionList.h` (preserve existing bit values), load and save the override in `src/kcm/ExceptionDialog.cc`, and apply it in `SettingsProvider::createMergedSettings()` in `src/SettingsProvider.cc`.
 - In `src/ExceptionList.cc`, write each new override explicitly in `ExceptionList::writeConfig()` and read it back in `ExceptionList::readConfig()`. Saving recreates the exception groups, so verify that both the mask and the chosen value survive a save and reload.
+- Only window class rules can also match a Wayland tag or X11/XWayland `WM_WINDOW_ROLE`. Always match that value exactly, including case, even when the class uses substring matching.
 - Exception matching and overrides are covered by `menucolorssettings`, `outlinesettings`, and `decorationstate`.
+
+### Window Detection
+- Use `src/WindowTag.h` for decoration tags. Keep the KWin parent property fallback when the native KDecoration API is unavailable or returns an empty tag.
+- `DetectDialog` queries `src/WindowInfoService.h` over D-Bus independently of the tiling script. For both class and title rules, warn when the service returns an empty map (Material is not decorating the window), even if KWin supplied a tag or role.
+- Preserve manual filters when detection is inconclusive. Clear the filter on confirmed absence (an empty `tag` field) or when the user leaves a detected tag or role unchecked. See [Configuration](README.md#configuration) and test with `decorationstate`.
 
 ### Localization (`i18n`)
 - `src/kcm/CMakeLists.txt` defines `-DTRANSLATION_DOMAIN="materialdecoration"`, so KCM code uses `i18n(...)`.
@@ -133,6 +139,7 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
 - Run `node tests/TilingScriptTest.js` after every change to `scripts/material-tiling/contents/code/main.js`. Add or update tests when behavior changes.
 
 ### Window Restoration
+- Use the application ID and Wayland tag together for saved positions and additional-window placement. Distinct tags have independent positions. Recalculate save permissions if either identifier changes during startup.
 - Wayland-only (excluded on X11/XWayland) and requires the `material-tiling` KWin script.
 - Persists JSON state in `$XDG_STATE_HOME/material-window-staterc`.
 - Automatically suspends when KWin's `rememberwindowpositionsEnabled` plugin is active (`kwinrc` -> `Plugins`).
