@@ -2,6 +2,7 @@
 #pragma once
 
 #include "WindowInfoDBus.h"
+#include "WindowTag.h"
 
 #include <QDBusConnection>
 #include <QSet>
@@ -23,11 +24,11 @@ public:
         QDBusConnection::sessionBus().registerObject(WindowInfoDBus::path, this, QDBusConnection::ExportScriptableSlots);
     }
 
-    void track(QObject *decoration)
+    void track(KDecoration3::Decoration *decoration)
     {
         m_decorations.insert(decoration);
-        connect(decoration, &QObject::destroyed, this, [this](QObject *object) {
-            m_decorations.remove(object);
+        connect(decoration, &QObject::destroyed, this, [this, decoration] {
+            m_decorations.remove(decoration);
         });
     }
 
@@ -42,14 +43,14 @@ public Q_SLOTS:
         for (const auto *decoration : m_decorations) {
             const auto *window = decoration->parent();
             if (window && window->property("internalId").toUuid() == id) {
-                return {{QStringLiteral("tag"), window->property("tag").toString()}};
+                return {{QStringLiteral("tag"), windowTag(decoration)}};
             }
         }
         return {};
     }
 
 private:
-    QSet<QObject *> m_decorations;
+    QSet<KDecoration3::Decoration *> m_decorations;
 };
 
 } // namespace Material

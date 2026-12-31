@@ -491,6 +491,10 @@ bool Decoration::init()
 
     connect(decoratedClient, &KDecoration3::DecoratedWindow::captionChanged,
             this, &Decoration::updateWindowException);
+#if HAVE_KDEC_TAG
+    connect(decoratedClient, &KDecoration3::DecoratedWindow::tagChanged,
+            this, &Decoration::updateWindowException);
+#endif
     if (auto *owner = parent()) {
         const auto slot = metaObject()->method(metaObject()->indexOfSlot("updateWindowException()"));
         for (const char *name : {"tag", "windowRole"}) {

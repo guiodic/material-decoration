@@ -58,6 +58,7 @@ Notable CMake options and generated `BuildConfig.h` macros (`src/BuildConfig.h.c
 - `HAVE_WAYLAND_KEYSTATE`: enabled on Wayland when `Wayland::Client`, `WaylandScanner`, and `PlasmaWaylandProtocols >= 1.15` are found (used for holding `Alt` to show mnemonics).
 - `HAVE_EXCLUDE_FROM_CAPTURE`: enabled when `KDecoration3 >= 6.6.0`.
 - `HAVE_KDEC_STYLES`: enabled when `KDecoration3 >= 6.8.0`.
+- `HAVE_KDEC_TAG`: probes for `DecoratedWindow::tag()` and `tagChanged()` (6.9 API).
 
 Preserve existing `#if HAVE_*` guards when changing platform- or KDecoration3-version-dependent code.
 

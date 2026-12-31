@@ -98,6 +98,7 @@ if(DBUS_RUN_SESSION)
         set_tests_properties(tabletreply PROPERTIES SKIP_RETURN_CODE 77 LABELS "wayland" TIMEOUT 30)
     endif()
     foreach(test_target IN LISTS decoration_plugin_tests)
+        target_include_directories(${test_target} PRIVATE ${PROJECT_BINARY_DIR}/src)
         set_target_properties(${test_target} PROPERTIES AUTOMOC ON)
         target_link_libraries(${test_target} PRIVATE Qt6::Widgets Qt6::Test Qt6::DBus
             KF6::CoreAddons KF6::ConfigCore KDecoration3::KDecoration KDecoration3::KDecoration3Private)
@@ -125,7 +126,7 @@ if(DBUS_RUN_SESSION)
 
     add_executable(tilingcontroller_test TilingControllerTest.cc ../src/TilingController.cc)
     set_target_properties(tilingcontroller_test PROPERTIES AUTOMOC ON)
-    target_include_directories(tilingcontroller_test PRIVATE ../src)
+    target_include_directories(tilingcontroller_test PRIVATE ../src ${PROJECT_BINARY_DIR}/src)
     target_link_libraries(tilingcontroller_test PRIVATE Qt6::Widgets Qt6::Test Qt6::DBus Qt6::Qml
         KDecoration3::KDecoration KDecoration3::KDecoration3Private)
     add_test(NAME tilingcontroller COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:tilingcontroller_test>)

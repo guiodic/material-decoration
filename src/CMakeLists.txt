@@ -31,6 +31,25 @@ find_package (KF6 REQUIRED COMPONENTS
     #KCMUtils
 )
 
+# The tag API landed during the 6.8.80 development cycle.
+include(CheckCXXSourceCompiles)
+include(CMakePushCheckState)
+cmake_push_check_state(RESET)
+set(CMAKE_REQUIRED_LIBRARIES KDecoration3::KDecoration)
+unset(HAVE_KDEC_TAG CACHE)
+check_cxx_source_compiles([=[
+    #include <KDecoration3/DecoratedWindow>
+    int main()
+    {
+        using Window = KDecoration3::DecoratedWindow;
+        auto tag = &Window::tag;
+        auto changed = &Window::tagChanged;
+        (void)tag;
+        (void)changed;
+    }
+]=] HAVE_KDEC_TAG)
+cmake_pop_check_state()
+
 if(FORCE_X11)
     set(HAVE_WAYLAND OFF)
     find_package(X11 REQUIRED)
@@ -158,6 +177,7 @@ set(core_SRCS
 )
 kconfig_add_kcfg_files(core_SRCS InternalSettings.kcfgc)
 add_library(materialdecoration_core STATIC ${core_SRCS})
+target_include_directories(materialdecoration_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(materialdecoration_core PUBLIC
     Qt6::Core
     Qt6::Gui

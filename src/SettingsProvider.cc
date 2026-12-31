@@ -17,6 +17,7 @@
 
 #include "SettingsProvider.h"
 #include "Decoration.h"
+#include "WindowTag.h"
 
 #include <KDecoration3/DecoratedWindow>
 #include <QDBusConnection>
@@ -182,11 +183,10 @@ InternalSettingsPtr SettingsProvider::internalSettings(Decoration *decoration)
     }
 
     QString tagOrRole;
-    const auto *owner = decoration->parent();
-    if (m_hasTagOrRoleExceptions && owner) {
-        tagOrRole = owner->property("tag").toString();
-        if (tagOrRole.isEmpty()) {
-            tagOrRole = owner->property("windowRole").toString();
+    if (m_hasTagOrRoleExceptions) {
+        tagOrRole = windowTag(decoration);
+        if (tagOrRole.isEmpty() && decoration->parent()) {
+            tagOrRole = decoration->parent()->property("windowRole").toString();
         }
     }
     return internalSettings(decoration->window()->windowClass(), decoration->window()->caption(), tagOrRole);

@@ -52,6 +52,17 @@ class ExceptionWindow : public QObject
 public:
     QString tag;
     QString role;
+
+    void setWindowTag(MaterialTest::Bridge &bridge, const QString &value)
+    {
+#if HAVE_KDEC_TAG
+        bridge.client->setTag(value);
+#else
+        Q_UNUSED(bridge)
+        setProperty("tag", value);
+#endif
+    }
+
 Q_SIGNALS:
     void tagChanged();
     void windowRoleChanged();
@@ -176,7 +187,7 @@ private slots:
         detect({});
         const auto untagged = dialog.findChild<QLabel *>()->text();
         QVERIFY(untagged != unavailable);
-        owner.setProperty("tag", QStringLiteral("preferences"));
+        owner.setWindowTag(bridge, QStringLiteral("preferences"));
         picker.info.insert(QStringLiteral("uuid"), QUuid::createUuid().toString());
         detect({});
         picker.info.insert(QStringLiteral("uuid"), id.toString(QUuid::WithoutBraces));
@@ -284,12 +295,19 @@ private slots:
             return decoration->currentState()->borderRadius() == KDecoration3::BorderRadius();
         };
         QVERIFY(!square());
+        owner.setWindowTag(bridge, QStringLiteral("preferences"));
+        QVERIFY(square());
+        owner.setWindowTag(bridge, QStringLiteral("Preferences"));
+        QVERIFY(!square());
+        owner.setWindowTag(bridge, QString());
+        QVERIFY(!square());
+#if HAVE_KDEC_TAG
+        // A pre-V5 compositor only notifies the parent property.
         owner.setProperty("tag", QStringLiteral("preferences"));
         QVERIFY(square());
-        owner.setProperty("tag", QStringLiteral("Preferences"));
-        QVERIFY(!square());
         owner.setProperty("tag", QString());
         QVERIFY(!square());
+#endif
         owner.setProperty("windowRole", QStringLiteral("preferences"));
         QVERIFY(square());
         bridge.client->classText = QStringLiteral("other");
