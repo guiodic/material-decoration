@@ -1478,7 +1478,7 @@ private slots:
     }
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
-        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-sibling-closed"})
+        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
@@ -1488,8 +1488,10 @@ private slots:
         QScopedValueRollback restoreWorkspace(testWorkspace, &workspace);
         KWin::WaylandWindow source, target;
         const auto app = "org.example.StateTest.Sibling." + QUuid::createUuid().toString();
+        const bool lateTag = scenario == "kwin-placement-retry-late-tag";
         setup(source, app);
         setup(target, app);
+        if (lateTag) source.setProperty("tag", "main");
         source.setProperty("resizeable", true);
         target.setProperty("resizeable", scenario != "fixed-target");
         workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{}));
@@ -1537,18 +1539,19 @@ private slots:
             auto saved = Material::captureWindowState(&target);
             saved.insert("position", QVariantMap{{"x", 999}, {"y", 500}});
             saved.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 4}});
-            QVERIFY(Material::writeWindowState(Material::windowStateKey(&target), saved, currentScope()));
+            QVERIFY(Material::writeWindowState(Material::windowStateKey(&source), saved, currentScope()));
         }
         QScopedValueRollback availability(immediateAvailable, !delayedScript);
         const auto count = immediateRequests.size();
         Material::configureWindowState(&targetDecoration, true, true, true, false, keepPlacement);
+        if (lateTag) target.setProperty("tag", "main");
         auto stacking = workspace.property("stackingOrder").toList();
         stacking.append(QVariant::fromValue<QObject *>(&target));
         workspace.setProperty("stackingOrder", stacking);
         target.map();
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
-            if (scenario == "kwin-placement-retry-target-closed") {
+            if (lateTag || scenario == "kwin-placement-retry-target-closed") {
                 target.close();
                 const auto saved = Material::readWindowState(Material::windowStateKey(&target), currentScope());
                 QCOMPARE(saved.value("position").toMap(), (QVariantMap{{"x", 100}, {"y", 100}}));

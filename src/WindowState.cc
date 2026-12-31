@@ -584,6 +584,8 @@ private slots:
         const auto inheritedSize = siblingNormalSize();
         if (keepPlacement && inheritedSize.isEmpty()) return;
         refreshState();
+        // A late tag can change the state key and invalidate the earlier grant.
+        if (keepPlacement) m_saveAllowed.insert(m_stateScope, true);
         if (m_state.isEmpty() && inheritedSize.isEmpty()) return;
         auto state = keepPlacement || m_state.isEmpty() ? captureWindowState(m_window) : m_state;
         if (keepPlacement) state.insert("keepKWinPlacement", true);
