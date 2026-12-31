@@ -83,6 +83,7 @@ set (decoration_SRCS
     Button.cc
     ButtonBackground.cc
     Decoration.cc
+    WindowInfoService.h
     MenuOverflowButton.cc
     PixelSnapper.cc
     SearchButton.cc

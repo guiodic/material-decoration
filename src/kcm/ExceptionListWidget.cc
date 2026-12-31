@@ -248,6 +248,7 @@ bool ExceptionListWidget::isChanged() const
         const auto &b = m_initialExceptions.at(i);
 
         if (a->exceptionPattern() != b->exceptionPattern() ||
+            a->exceptionTagOrRole() != b->exceptionTagOrRole() ||
             a->exceptionType() != b->exceptionType() ||
             a->matchingMode() != b->matchingMode() ||
             a->enabled() != b->enabled() ||

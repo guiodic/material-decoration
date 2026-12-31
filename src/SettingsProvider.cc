@@ -82,6 +82,7 @@ void SettingsProvider::reconfigure()
     m_compiledExceptions.clear();
     m_compiledExceptions.reserve(m_exceptions.exceptions().size());
     m_cache.clear();
+    m_hasTagOrRoleExceptions = false;
     m_hasWindowTitleExceptions = false;
 
     for (const auto &exceptionSettings : m_exceptions.exceptions()) {
@@ -101,6 +102,11 @@ void SettingsProvider::reconfigure()
 
         if (compiled.type == ExceptionType::WindowTitle) {
             m_hasWindowTitleExceptions = true;
+        } else if (compiled.type == ExceptionType::WindowClass) {
+            compiled.tagOrRole = exceptionSettings->exceptionTagOrRole();
+            if (!compiled.tagOrRole.isEmpty()) {
+                m_hasTagOrRoleExceptions = true;
+            }
         }
 
         compiled.mergedSettings = createMergedSettings(m_defaultSettings, exceptionSettings);
@@ -175,18 +181,29 @@ InternalSettingsPtr SettingsProvider::internalSettings(Decoration *decoration)
         return m_defaultSettings;
     }
 
-    return internalSettings(decoration->window()->windowClass(), decoration->window()->caption());
+    QString tagOrRole;
+    const auto *owner = decoration->parent();
+    if (m_hasTagOrRoleExceptions && owner) {
+        tagOrRole = owner->property("tag").toString();
+        if (tagOrRole.isEmpty()) {
+            tagOrRole = owner->property("windowRole").toString();
+        }
+    }
+    return internalSettings(decoration->window()->windowClass(), decoration->window()->caption(), tagOrRole);
 }
 
-InternalSettingsPtr SettingsProvider::internalSettings(const QString &windowClass, const QString &caption)
+InternalSettingsPtr SettingsProvider::internalSettings(const QString &windowClass, const QString &caption, const QString &tagOrRole)
 {
     if (m_compiledExceptions.isEmpty()) {
         return m_defaultSettings;
     }
 
-    const QString cacheKey = m_hasWindowTitleExceptions
+    QString cacheKey = m_hasWindowTitleExceptions
         ? (QString::number(windowClass.size()) + u':' + windowClass + caption)
         : windowClass;
+    if (m_hasTagOrRoleExceptions) {
+        cacheKey = QString::number(tagOrRole.size()) + u':' + tagOrRole + cacheKey;
+    }
 
     auto it = m_cache.constFind(cacheKey);
     if (it != m_cache.constEnd()) {
@@ -233,7 +250,7 @@ InternalSettingsPtr SettingsProvider::internalSettings(const QString &windowClas
             matches = valueToMatch.contains(compiled.pattern, Qt::CaseInsensitive);
         }
 
-        if (matches) {
+        if (matches && (compiled.tagOrRole.isEmpty() || compiled.tagOrRole == tagOrRole)) {
             matchedSettings = compiled.mergedSettings;
             break;
         }

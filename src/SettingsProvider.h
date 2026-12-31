@@ -41,7 +41,8 @@ public:
     ~SettingsProvider() override = default;
 
     InternalSettingsPtr internalSettings(Decoration *decoration);
-    InternalSettingsPtr internalSettings(const QString &windowClass, const QString &caption = QString());
+    InternalSettingsPtr internalSettings(const QString &windowClass, const QString &caption = QString(),
+                                         const QString &tagOrRole = QString());
 
     InternalSettingsPtr createMergedSettings(const InternalSettingsPtr &defaultSettings,
                                               const InternalSettingsPtr &exceptionSettings);
@@ -59,6 +60,7 @@ private:
     struct CompiledException {
         InternalSettingsPtr mergedSettings;
         QString pattern;
+        QString tagOrRole;
         ExceptionType type = ExceptionType::WindowTitle;
         MatchingMode matchingMode = MatchingMode::ExactMatch;
         bool enabled = true;
@@ -70,6 +72,7 @@ private:
     ExceptionList m_exceptions;
     QList<CompiledException> m_compiledExceptions;
     QHash<QString, InternalSettingsPtr> m_cache;
+    bool m_hasTagOrRoleExceptions = false;
     bool m_hasWindowTitleExceptions = false;
 };
 

@@ -36,6 +36,7 @@ public:
         Q_EMIT window()->resizeableChanged(value);
     }
     QString captionText;
+    QString classText;
     QPalette colors;
 
     bool isActive() const override { return active; }
@@ -67,7 +68,7 @@ public:
     Qt::Edges adjacentScreenEdges() const override { return screenEdges; }
     qreal scale() const override { return outputScale; }
     qreal nextScale() const override { return outputScale; }
-    QString windowClass() const override { return {}; }
+    QString windowClass() const override { return classText; }
     bool hasApplicationMenu() const override { return applicationMenuAvailable; }
     bool isApplicationMenuActive() const override { return false; }
     void requestShowToolTip(const QString &) override {}

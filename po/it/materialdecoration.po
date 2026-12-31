@@ -897,3 +897,31 @@ msgstr "Ripristina l’aggancio ai bordi o il posizionamento nei riquadri person
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "La gestione delle finestre è disattivata mentre Remember Window Positions è abilitato negli script di KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Facoltativo"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Tag o ruolo della finestra:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Inserisci il tag Wayland o il ruolo della finestra X11/XWayland. Il valore deve corrispondere esattamente, rispettando le maiuscole e le minuscole. Lascia vuoto il campo per includere tutte le finestre della classe."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (classe, tag o ruolo: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Verifica anche il tag o ruolo: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material non ha potuto verificare il tag della finestra. Puoi inserirlo manualmente."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Questa finestra non è decorata da Material. La regola si applica solo quando Material la decora."

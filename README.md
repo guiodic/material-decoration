@@ -29,6 +29,20 @@ of appearance and behaviour. For example, you can transform it into a hamburger
 menu, disable the search function, and even decide whether to include inactive
 actions (those that are greyed out) in the search results.
 
+For a **Window Class** exception, use **Window tag or role** to limit the
+rule to a specific kind of window. Enter the Wayland tag or the X11/XWayland
+`WM_WINDOW_ROLE`. In **Detect Window Properties**, select **Also match tag or role**
+to use the detected value. If KWin omits both values, the dialog asks the running
+Material decoration for the selected window’s tag over D-Bus. This works without
+the tiling script. You can still enter the value manually when Material is inactive
+or the window uses client-side decorations. The rule only takes effect when
+Material decorates the window.
+
+The tag or role always matches exactly, including case, even when the class uses substring matching.
+A window without a tag or role cannot match a rule that requires one. Leave
+the field empty to match the class alone. Put specific rules before broader
+ones because the first matching exception wins.
+
 Note: if you configure the decoration to use Opacity < 100%, 
 [Better Blur effect](https://github.com/xarblu/kwin-effects-better-blur-dx) is
 strongly recommended on Wayland.

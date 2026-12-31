@@ -81,6 +81,7 @@ void copyInternalSettings(const InternalSettingsPtr &src, const InternalSettings
     dst->setUseKWinPlacementForAdditionalWindows(src->useKWinPlacementForAdditionalWindows());
 
     dst->setExceptionPattern(src->exceptionPattern());
+    dst->setExceptionTagOrRole(src->exceptionTagOrRole());
     dst->setExceptionType(src->exceptionType());
     dst->setMatchingMode(src->matchingMode());
     dst->setEnabled(src->enabled());
@@ -136,6 +137,7 @@ void ExceptionList::readConfig(const KSharedConfig::Ptr &config)
 
         KConfigGroup group = config->group(grp.name);
         exception->setExceptionPattern(group.readEntry("ExceptionPattern", exception->exceptionPattern()));
+        exception->setExceptionTagOrRole(group.readEntry("ExceptionTagOrRole", QString()));
         exception->setExceptionType(group.readEntry("ExceptionType", exception->exceptionType()));
         exception->setMatchingMode(group.readEntry("MatchingMode", exception->matchingMode()));
         exception->setEnabled(group.readEntry("Enabled", exception->enabled()));
@@ -184,6 +186,7 @@ void ExceptionList::writeConfig(KSharedConfig::Ptr config)
         KConfigGroup group = config->group(groupName);
 
         group.writeEntry("ExceptionPattern", exception->exceptionPattern());
+        group.writeEntry("ExceptionTagOrRole", exception->exceptionTagOrRole());
         group.writeEntry("ExceptionType", exception->exceptionType());
         group.writeEntry("MatchingMode", exception->matchingMode());
         group.writeEntry("Enabled", exception->enabled());

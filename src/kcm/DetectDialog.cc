@@ -16,6 +16,7 @@
  */
 
 #include "DetectDialog.h"
+#include "../WindowInfoDBus.h"
 
 #include <KLocalizedString>
 #include <QDBusConnection>
@@ -23,15 +24,17 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDialogButtonBox>
+#include <QCheckBox>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <QUuid>
 #include <QVariantMap>
 
 namespace Material
 {
 
-DetectDialog::DetectDialog(QWidget *parent)
+DetectDialog::DetectDialog(bool matchClass, QWidget *parent)
     : QDialog(parent)
 {
     setWindowTitle(i18n("Detect Window Properties"));
@@ -39,14 +42,23 @@ DetectDialog::DetectDialog(QWidget *parent)
     auto layout = new QVBoxLayout(this);
 
     m_statusLabel = new QLabel(i18n("Click 'Detect' and then click on the target window to capture its properties."), this);
+    m_statusLabel->setTextFormat(Qt::PlainText);
     m_statusLabel->setWordWrap(true);
     m_statusLabel->setMinimumHeight(m_statusLabel->fontMetrics().lineSpacing() * 6);
     layout->addWidget(m_statusLabel);
+
+    if (matchClass) {
+        m_useTagOrRole = new QCheckBox(this);
+        m_useTagOrRole->hide();
+        layout->addWidget(m_useTagOrRole);
+    }
 
     m_detectButton = new QPushButton(i18n("Detect"), this);
     layout->addWidget(m_detectButton);
 
     auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    m_okButton = buttonBox->button(QDialogButtonBox::Ok);
+    m_okButton->setEnabled(false);
     layout->addWidget(buttonBox);
 
     connect(m_detectButton, &QPushButton::clicked, this, &DetectDialog::detectWindow);
@@ -54,8 +66,19 @@ DetectDialog::DetectDialog(QWidget *parent)
     connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
+QString DetectDialog::selectedTagOrRole() const
+{
+    return m_useTagOrRole && m_useTagOrRole->isChecked() ? m_tagOrRole : QString();
+}
+
 void DetectDialog::detectWindow()
 {
+    if (m_useTagOrRole) {
+        m_useTagOrRole->setChecked(false);
+        m_useTagOrRole->hide();
+    }
+    m_okButton->setEnabled(false);
+    m_tagOrRole.clear();
     m_detectButton->setEnabled(false);
     m_statusLabel->setText(i18n("Querying KWin for window information..."));
 
@@ -67,26 +90,65 @@ void DetectDialog::detectWindow()
 
     auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher]() {
-        m_detectButton->setEnabled(true);
-        QDBusPendingReply<QVariantMap> reply = *watcher;
-        if (!reply.isError()) {
-            QVariantMap info = reply.value();
-            m_windowClass = info.value(QStringLiteral("resourceClass")).toString();
-            if (m_windowClass.isEmpty()) {
-                m_windowClass = info.value(QStringLiteral("resourceName")).toString();
-            }
-            m_caption = info.value(QStringLiteral("caption")).toString();
-
-            const QString displayClass = m_windowClass.isEmpty() ? i18n("(unavailable)") : m_windowClass;
-            const QString displayCaption = m_caption.isEmpty() ? i18n("(unavailable)") : m_caption;
-
-            m_statusLabel->setText(i18n("Captured Window Class: %1\nCaptured Window Title: %2",
-                                        displayClass, displayCaption));
-        } else {
-            m_statusLabel->setText(i18n("Failed to detect window info: %1", reply.error().message()));
-        }
         watcher->deleteLater();
+        const QDBusPendingReply<QVariantMap> reply = *watcher;
+        if (reply.isError()) {
+            m_detectButton->setEnabled(true);
+            m_statusLabel->setText(i18n("Failed to detect window info: %1", reply.error().message()));
+            return;
+        }
+
+        const auto info = reply.value();
+        m_windowClass = info.value(QStringLiteral("resourceClass")).toString();
+        if (m_windowClass.isEmpty()) {
+            m_windowClass = info.value(QStringLiteral("resourceName")).toString();
+        }
+        m_caption = info.value(QStringLiteral("caption")).toString();
+        m_tagOrRole = info.value(QStringLiteral("tag")).toString();
+        if (m_tagOrRole.isEmpty()) {
+            m_tagOrRole = info.value(QStringLiteral("role")).toString();
+        }
+
+        const auto uuid = info.value(QStringLiteral("uuid")).toUuid();
+        if (!m_useTagOrRole || !m_tagOrRole.isEmpty() || uuid.isNull()) {
+            finishDetection();
+            return;
+        }
+
+        auto request = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), WindowInfoDBus::path,
+                                                      WindowInfoDBus::interfaceName, QStringLiteral("windowInfo"));
+        request << uuid.toString();
+        auto *lookup = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(request, 1500), this);
+        connect(lookup, &QDBusPendingCallWatcher::finished, this, [this, lookup] {
+            lookup->deleteLater();
+            const QDBusPendingReply<QVariantMap> result = *lookup;
+            if (result.isError()) {
+                finishDetection(i18n("Material could not check the window tag. You can enter it manually."));
+            } else if (result.value().isEmpty()) {
+                finishDetection(i18n("Material is not decorating this window. The rule only applies when Material decorates it."));
+            } else {
+                m_tagOrRole = result.value().value(QStringLiteral("tag")).toString();
+                finishDetection();
+            }
+        });
     });
+}
+
+void DetectDialog::finishDetection(const QString &notice)
+{
+    if (m_useTagOrRole && !m_tagOrRole.isEmpty()) {
+        m_useTagOrRole->setText(i18n("Also match tag or role: %1", QString(m_tagOrRole).replace(u'&', QStringLiteral("&&"))));
+        m_useTagOrRole->show();
+    }
+    const QString displayClass = m_windowClass.isEmpty() ? i18n("(unavailable)") : m_windowClass;
+    const QString displayCaption = m_caption.isEmpty() ? i18n("(unavailable)") : m_caption;
+    QString status = i18n("Captured Window Class: %1\nCaptured Window Title: %2", displayClass, displayCaption);
+    if (!notice.isEmpty()) {
+        status += u'\n' + notice;
+    }
+    m_statusLabel->setText(status);
+    m_detectButton->setEnabled(true);
+    m_okButton->setEnabled(m_useTagOrRole ? !m_windowClass.isEmpty() : !m_caption.isEmpty());
 }
 
 } // namespace Material
