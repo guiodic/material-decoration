@@ -31,8 +31,10 @@ bool SubpixelTextRenderer::Glyph::rasterize(const QRawFont &raw, quint32 id)
 {
     const auto bounds = raw.boundingRect(id);
     mask = raw.alphaMapForGlyph(id, QRawFont::SubPixelAntialiasing);
-    if (mask.isNull() && bounds.isEmpty()) {
-        return true;
+    if (mask.isNull()) {
+        // Adwaita Sans Bold can report 1x1 bounds for a blank space.
+        // QTextLayout already accounts for its advance. Never match .notdef.
+        return bounds.isEmpty() || (id != 0 && raw.glyphIndexesForString(QStringLiteral(" ")).contains(id));
     }
     if (mask.format() != QImage::Format_RGB32 || mask.sizeInBytes() > maxLabelBytes) {
         return false;

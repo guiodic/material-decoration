@@ -8,7 +8,40 @@
 class MenuTextRendererTest : public QObject
 {
     Q_OBJECT
+    static bool hasSubpixelMask(const QFont &font)
+    {
+        const auto raw = QRawFont::fromFont(font);
+        const auto id = raw.glyphIndexesForString(QStringLiteral("F")).value(0);
+        const auto mask = raw.alphaMapForGlyph(id, QRawFont::SubPixelAntialiasing);
+        return id && mask.format() == QImage::Format_RGB32 && !mask.allGray();
+    }
+
 private Q_SLOTS:
+    void spaceWithNonEmptyBounds()
+    {
+        QFont font(QStringLiteral("Adwaita Sans"));
+        font.setBold(true);
+        font.setPixelSize(14);
+        if (!hasSubpixelMask(font)) {
+            QSKIP("Subpixel masks unavailable");
+        }
+
+        using Renderer = Material::SubpixelTextRenderer;
+        Renderer renderer(Renderer::Role::Caption);
+        QImage target(180, 40, QImage::Format_ARGB32_Premultiplied);
+        const auto render = [&](const QString &text) {
+            target.fill(Qt::white);
+            QPainter painter(&target);
+            painter.setFont(font);
+            return renderer.draw(painter, target.rect(), text, Qt::AlignLeft);
+        };
+        QVERIFY(render(QStringLiteral("FF")));
+        const auto joined = target.copy();
+        QVERIFY(render(QStringLiteral("F F")));
+        QVERIFY(!target.allGray());
+        QVERIFY(target != joined);
+    }
+
     void backgroundFormats()
     {
         Material::SubpixelTextRenderer renderer;
@@ -19,20 +52,20 @@ private Q_SLOTS:
             }
         }
 
+        const QFont font(QStringLiteral("DejaVu Sans"), 12);
+        if (!hasSubpixelMask(font)) {
+            QSKIP("Subpixel masks unavailable");
+        }
+
         // RGB888 uses the generic pixel reader and padded rows.
         QImage reference;
         for (auto format : {QImage::Format_RGB888, QImage::Format_ARGB32_Premultiplied,
                             QImage::Format_ARGB32, QImage::Format_RGB32, QImage::Format_RGBA8888}) {
             QImage target = pattern.convertToFormat(format);
             QPainter painter(&target);
-            painter.setFont(QFont(QStringLiteral("DejaVu Sans"), 12));
+            painter.setFont(font);
             painter.translate(13, 7);
-            if (!renderer.draw(painter, QRectF(5, 3, 195, 40), QStringLiteral("File && Edit"))) {
-                if (reference.isNull()) {
-                    QSKIP("Subpixel masks unavailable");
-                }
-                QFAIL("Unexpected fallback for opaque background");
-            }
+            QVERIFY(renderer.draw(painter, QRectF(5, 3, 195, 40), QStringLiteral("File && Edit")));
             painter.end();
             if (reference.isNull()) {
                 reference = target.convertToFormat(QImage::Format_RGB32);
@@ -202,10 +235,7 @@ private Q_SLOTS:
             QCOMPARE(target, before);
 
             font.setPixelSize(qRound(16 * scale));
-            const auto raw = QRawFont::fromFont(font);
-            const auto id = raw.glyphIndexesForString(QStringLiteral("F")).first();
-            const auto mask = raw.alphaMapForGlyph(id, QRawFont::SubPixelAntialiasing);
-            const bool lcd = mask.format() == QImage::Format_RGB32 && !mask.allGray();
+            const bool lcd = hasSubpixelMask(font);
             for (const auto bg : {Qt::white, Qt::lightGray}) {
                 target.fill(bg);
                 const auto blank = target.copy();
