@@ -37,6 +37,11 @@ for the tag over D-Bus. If detection is inconclusive, the dialog keeps any
 manually entered filter. A confirmed empty tag or an unchecked **Also match
 tag or role** box clears the filter.
 
+If you need time to open a window, set **Detection delay (seconds)** to a value
+from 1 to 60 before clicking **Detect**. Click the target window when the
+countdown ends. The default of 0 starts selection immediately. **Cancel** stops
+the countdown and closes the dialog.
+
 For both class and title rules, the dialog warns you if Material reports that
 it is not decorating the selected window. You can still save the rule, but it
 only takes effect when Material decorates the window. Detection works without

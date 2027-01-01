@@ -244,6 +244,14 @@ msgstr "类"
 msgid "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "点击“检测”，然后点击目标窗口以捕获其属性。"
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "检测延迟（秒）"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "将在 %1 秒后开始选择窗口…"
+
 #: src/kcm/DetectDialog.cc:45
 msgid "Detect"
 msgstr "检测"

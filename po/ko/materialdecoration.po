@@ -132,6 +132,14 @@ msgid ""
 "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "'감지'를 누른 다음 대상 창을 눌러 속성을 가져오세요."
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "감지 지연 시간(초)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "%1초 후에 창 선택을 시작합니다…"
+
 #: src/kcm/DetectDialog.cc:46
 #, kde-format
 msgid "Detect"

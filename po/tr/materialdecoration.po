@@ -132,6 +132,14 @@ msgid ""
 "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "Özellikleri almak için önce «Algıla»ya, ardından hedef pencereye tıklayın."
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "Algılama gecikmesi (saniye)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "Pencere seçimi %1 sn sonra başlayacak…"
+
 #: src/kcm/DetectDialog.cc:46
 #, kde-format
 msgid "Detect"

@@ -244,6 +244,14 @@ msgstr "Classe"
 msgid "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "Fai clic su «Rileva» e poi fai clic sulla finestra desiderata per acquisirne le proprietà."
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "Ritardo (secondi)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "La selezione della finestra inizierà tra %1 s…"
+
 #: src/kcm/DetectDialog.cc:45
 msgid "Detect"
 msgstr "Rileva"

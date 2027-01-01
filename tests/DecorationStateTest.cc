@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
+#include <QSpinBox>
 
 #include <array>
 
@@ -76,8 +77,9 @@ class WindowPicker : public QObject
     Q_CLASSINFO("D-Bus Interface", "org.kde.KWin")
 public:
     QVariantMap info;
+    int calls = 0;
 public Q_SLOTS:
-    QVariantMap queryWindowInfo() const { return info; }
+    QVariantMap queryWindowInfo() { ++calls; return info; }
 };
 
 class DecorationStateTest : public QObject
@@ -145,6 +147,49 @@ private slots:
         auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
         config->deleteGroup(QStringLiteral("Windeco"));
         QVERIFY(MaterialTest::syncConfig(config));
+    }
+
+    void delayedWindowDetection()
+    {
+        WindowPicker picker;
+        picker.info.insert(QStringLiteral("caption"), QStringLiteral("Settings"));
+        auto bus = QDBusConnection::sessionBus();
+        QVERIFY(bus.registerObject(QStringLiteral("/KWin"), &picker, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerService(QStringLiteral("org.kde.KWin")));
+        const auto cleanup = qScopeGuard([&] {
+            bus.unregisterService(QStringLiteral("org.kde.KWin"));
+            bus.unregisterObject(QStringLiteral("/KWin"));
+        });
+
+        Material::DetectDialog dialog(false, nullptr);
+        auto *delay = dialog.findChild<QSpinBox *>();
+        auto *detect = dialog.findChild<QPushButton *>(QString(), Qt::FindDirectChildrenOnly);
+        auto *buttons = dialog.findChild<QDialogButtonBox *>();
+        auto *ok = buttons->button(QDialogButtonBox::Ok);
+        QVERIFY(delay && detect);
+        QCOMPARE(delay->value(), 0);
+        delay->setValue(1);
+        dialog.show();
+        detect->click();
+        buttons->button(QDialogButtonBox::Cancel)->click();
+        QVERIFY(delay->isEnabled());
+        QTest::qWait(1100);
+        QCOMPARE(picker.calls, 0);
+
+        dialog.show();
+        detect->click();
+        QVERIFY(!delay->isEnabled());
+        QVERIFY(!detect->isEnabled());
+        QVERIFY(!ok->isEnabled());
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), i18n("Window selection starts in %1 s…", 1));
+        QTest::qWait(200);
+        QCOMPARE(picker.calls, 0);
+        QTRY_VERIFY(ok->isEnabled());
+        QCOMPARE(picker.calls, 1);
+        QCOMPARE(dialog.caption(), QStringLiteral("Settings"));
+        QVERIFY(delay->isEnabled());
+        QVERIFY(detect->isEnabled());
+        QCOMPARE(delay->value(), 1);
     }
 
     void detectWindowTag()

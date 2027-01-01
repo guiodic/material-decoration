@@ -243,6 +243,14 @@ msgstr "Klasse"
 msgid "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "Klik op 'Detecteren' en klik vervolgens op het doelvenster om de eigenschappen ervan op te vangen."
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "Vertraging (seconden)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "De vensterselectie begint over %1 s…"
+
 #: src/kcm/DetectDialog.cc:45
 msgid "Detect"
 msgstr "Detecteren"

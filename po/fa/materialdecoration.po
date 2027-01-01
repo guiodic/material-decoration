@@ -132,6 +132,14 @@ msgid ""
 "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "روی «تشخیص» و سپس روی پنجرهٔ مورد نظر کلیک کنید تا ویژگی‌هایش دریافت شود."
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "تأخیر تشخیص (ثانیه)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "انتخاب پنجره تا %1 ثانیهٔ دیگر آغاز می‌شود…"
+
 #: src/kcm/DetectDialog.cc:46
 #, kde-format
 msgid "Detect"

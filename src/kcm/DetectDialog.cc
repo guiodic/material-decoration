@@ -25,7 +25,10 @@
 #include <QDBusPendingReply>
 #include <QDialogButtonBox>
 #include <QCheckBox>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QSpinBox>
+#include <QTimer>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QUuid>
@@ -53,8 +56,30 @@ DetectDialog::DetectDialog(bool matchClass, QWidget *parent)
         layout->addWidget(m_useTagOrRole);
     }
 
+    auto *delayRow = new QHBoxLayout;
+    auto *delayLabel = new QLabel(i18n("Detection delay (seconds)"), this);
+    m_delay = new QSpinBox(this);
+    m_delay->setRange(0, 60);
+    delayLabel->setBuddy(m_delay);
+    delayRow->addWidget(delayLabel);
+    delayRow->addStretch();
+    delayRow->addWidget(m_delay);
+    layout->addLayout(delayRow);
+
+    m_countdown = new QTimer(this);
+    m_countdown->setTimerType(Qt::PreciseTimer);
+    connect(m_countdown, &QTimer::timeout, this, &DetectDialog::advanceCountdown);
+    connect(this, &QDialog::finished, this, [this] {
+        if (m_countdown->isActive()) {
+            m_countdown->stop();
+            setDetecting(false);
+            m_statusLabel->setText(i18n("Click 'Detect' and then click on the target window to capture its properties."));
+        }
+    });
+
     m_detectButton = new QPushButton(i18n("Detect"), this);
     layout->addWidget(m_detectButton);
+    m_detectButton->setFocus();
 
     auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_okButton = buttonBox->button(QDialogButtonBox::Ok);
@@ -83,7 +108,31 @@ void DetectDialog::detectWindow()
     m_okButton->setEnabled(false);
     m_tagOrRole.clear();
     m_tagLookupFailed = false;
-    m_detectButton->setEnabled(false);
+    setDetecting(true);
+    m_remaining = m_delay->value();
+    if (m_remaining > 0) m_countdown->start(1000);
+    advanceCountdown();
+}
+
+void DetectDialog::setDetecting(bool active)
+{
+    m_detectButton->setEnabled(!active);
+    m_delay->setEnabled(!active);
+}
+
+void DetectDialog::advanceCountdown()
+{
+    if (m_remaining > 0) {
+        m_statusLabel->setText(i18n("Window selection starts in %1 s…", m_remaining));
+        --m_remaining;
+        return;
+    }
+    m_countdown->stop();
+    queryWindowInfo();
+}
+
+void DetectDialog::queryWindowInfo()
+{
     m_statusLabel->setText(i18n("Querying KWin for window information..."));
 
     QDBusMessage message = QDBusMessage::createMethodCall(
@@ -97,14 +146,14 @@ void DetectDialog::detectWindow()
         watcher->deleteLater();
         const QDBusPendingReply<QVariantMap> reply = *watcher;
         if (reply.isError()) {
-            m_detectButton->setEnabled(true);
+            setDetecting(false);
             m_statusLabel->setText(i18n("Failed to detect window info: %1", reply.error().message()));
             return;
         }
 
         const auto info = reply.value();
         if (info.isEmpty()) {
-            m_detectButton->setEnabled(true);
+            setDetecting(false);
             m_statusLabel->setText(i18n("No window was detected. Try again."));
             return;
         }
@@ -167,7 +216,7 @@ void DetectDialog::finishDetection(const QString &notice)
         status += u'\n' + notice;
     }
     m_statusLabel->setText(status);
-    m_detectButton->setEnabled(true);
+    setDetecting(false);
     m_okButton->setEnabled(m_useTagOrRole ? !m_windowClass.isEmpty() : !m_caption.isEmpty());
 }
 
