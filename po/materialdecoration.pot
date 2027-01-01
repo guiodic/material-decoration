@@ -155,6 +155,10 @@ msgid ""
 "Captured Window Title: %2"
 msgstr ""
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr ""
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

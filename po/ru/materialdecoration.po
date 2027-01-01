@@ -156,6 +156,10 @@ msgstr ""
 "Определённый класс окна: %1\n"
 "Определённый заголовок окна: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Не удалось обнаружить окно. Повторите попытку."
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

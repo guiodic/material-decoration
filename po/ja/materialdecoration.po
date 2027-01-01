@@ -156,6 +156,10 @@ msgstr ""
 "検出したウィンドウクラス: %1\n"
 "検出したウィンドウタイトル: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "ウィンドウが検出されませんでした。もう一度お試しください。"
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

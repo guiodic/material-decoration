@@ -156,6 +156,10 @@ msgstr ""
 "ردهٔ پنجرهٔ تشخیص‌داده‌شده: %1\n"
 "عنوان پنجرهٔ تشخیص‌داده‌شده: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "هیچ پنجره‌ای شناسایی نشد. دوباره تلاش کنید."
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

@@ -280,6 +280,10 @@ msgstr "Abilita la ricerca approssimata"
 msgid "Exact Match"
 msgstr "Corrispondenza esatta"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Nessuna finestra rilevata. Riprova."
+
 #: src/kcm/DetectDialog.cc:82
 msgid "Failed to detect window info: %1"
 msgstr "Impossibile rilevare le informazioni della finestra: %1"

@@ -280,6 +280,10 @@ msgstr "Activer la recherche floue"
 msgid "Exact Match"
 msgstr "Correspondance exacte"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Aucune fenêtre détectée. Réessayez."
+
 #: src/kcm/DetectDialog.cc:82
 msgid "Failed to detect window info: %1"
 msgstr "Échec de la détection des informations de la fenêtre : %1"

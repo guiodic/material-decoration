@@ -279,6 +279,10 @@ msgstr "Tolerant zoeken inschakelen"
 msgid "Exact Match"
 msgstr "Exacte overeenkomst"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Geen venster gedetecteerd. Probeer het opnieuw."
+
 #: src/kcm/DetectDialog.cc:82
 msgid "Failed to detect window info: %1"
 msgstr "Venster-informatie detecteren mislukt: %1"

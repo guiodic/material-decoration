@@ -5,6 +5,7 @@
 #include "WindowTag.h"
 
 #include <QDBusConnection>
+#include <QObject>
 #include <QSet>
 #include <QUuid>
 #include <QVariantMap>

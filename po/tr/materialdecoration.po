@@ -156,6 +156,10 @@ msgstr ""
 "Algılanan pencere sınıfı: %1\n"
 "Algılanan pencere başlığı: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Pencere algılanamadı. Yeniden deneyin."
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

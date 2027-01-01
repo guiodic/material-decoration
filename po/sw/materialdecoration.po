@@ -156,6 +156,10 @@ msgstr ""
 "Darasa la dirisha lililotambuliwa: %1\n"
 "Kichwa cha dirisha kilichotambuliwa: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Hakuna dirisha lililogunduliwa. Jaribu tena."
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

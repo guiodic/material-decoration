@@ -24,6 +24,7 @@
 #include <QPluginLoader>
 #include <QTemporaryDir>
 #include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <QSignalSpy>
 #include <QTest>
 #include <QMenu>
@@ -179,6 +180,13 @@ private slots:
         };
         detect({}, true); // No decoration service yet.
         const auto unavailable = dialog.findChild<QLabel *>()->text();
+        {
+            QScopedValueRollback emptyReply(picker.info, QVariantMap{});
+            QVERIFY(QMetaObject::invokeMethod(&dialog, "detectWindow"));
+            QTRY_VERIFY(dialog.findChild<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)->isEnabled());
+            QVERIFY(!ok->isEnabled());
+            QVERIFY(dialog.findChild<QLabel *>()->text() != unavailable);
+        }
         ExceptionWindow owner;
         owner.setProperty("internalId", id);
         MaterialTest::Bridge bridge;
