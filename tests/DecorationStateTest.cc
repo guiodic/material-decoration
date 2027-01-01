@@ -16,6 +16,7 @@
 #include <KDecoration3/DecorationShadow>
 #include <KDecoration3/ScaleHelpers>
 #include <KPluginFactory>
+#include <KLocalizedString>
 #include <KSharedConfig>
 #include <QApplication>
 #include <QPainter>
@@ -185,7 +186,7 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(&dialog, "detectWindow"));
             QTRY_VERIFY(dialog.findChild<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)->isEnabled());
             QVERIFY(!ok->isEnabled());
-            QVERIFY(dialog.findChild<QLabel *>()->text() != unavailable);
+            QCOMPARE(dialog.findChild<QLabel *>()->text(), i18n("No window was detected. Try again."));
         }
         ExceptionWindow owner;
         owner.setProperty("internalId", id);

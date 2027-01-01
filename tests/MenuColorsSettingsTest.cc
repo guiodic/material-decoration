@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ExceptionList.h"
+#include "kcm/ExceptionDialog.h"
+#include <QLineEdit>
 #include "KConfigSync.h"
 #include "SettingsProvider.h"
 
@@ -30,6 +32,23 @@ private slots:
             exception->setMenusFollowDecorationColors(!enabled);
             QCOMPARE(provider.createMergedSettings(defaults, exception)->menusFollowDecorationColors(), !enabled);
         }
+    }
+
+    void exceptionDialogPreservesTagWhitespace()
+    {
+        auto exception = Material::InternalSettingsPtr::create();
+        exception->setExceptionType(static_cast<int>(Material::ExceptionType::WindowClass));
+        exception->setExceptionPattern(QStringLiteral("test-window"));
+        exception->setExceptionTagOrRole(QStringLiteral("main"));
+        Material::ExceptionDialog dialog;
+        dialog.setException(exception);
+        for (auto *edit : dialog.findChildren<QLineEdit *>()) {
+            if (edit->text() == QStringLiteral("main")) {
+                edit->setText(QStringLiteral(" preferences "));
+            }
+        }
+        dialog.applyToException(exception);
+        QCOMPARE(exception->exceptionTagOrRole(), QStringLiteral(" preferences "));
     }
 
     void exceptionRoundTrip()
