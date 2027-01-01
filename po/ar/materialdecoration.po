@@ -1043,3 +1043,11 @@ msgstr "تعذّر على Material التحقق من وسم النافذة. يم
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "لا يزيّن Material هذه النافذة حاليًا. لا تنطبق القاعدة إلا عندما يزيّنها Material."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "استخدم إعدادات تنعيم الحواف في النظام"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "ينطبق هذا الخيار على عنوان النافذة وتسميات القائمة. عند تعطيله يعرض Qt النص بالطريقة المعتادة."

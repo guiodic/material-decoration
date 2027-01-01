@@ -1039,3 +1039,11 @@ msgstr "Material pencere etiketini denetleyemedi. Etiketi elle girebilirsiniz."
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Bu pencereyi şu anda Material süslemiyor. Kural yalnızca pencereyi Material süslediğinde uygulanır."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Sistemin kenar yumuşatma ayarlarını kullan"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Pencere başlığı ve menü etiketleri için geçerlidir. Devre dışı bırakıldığında Qt metni her zamanki gibi görüntüler."

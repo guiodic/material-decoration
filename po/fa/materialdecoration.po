@@ -1061,3 +1061,11 @@ msgstr "Material نتوانست برچسب پنجره را بررسی کند. م
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "این پنجره در حال حاضر با Material تزیین نمی‌شود. این قاعده تنها زمانی اعمال می‌شود که Material پنجره را تزیین کند."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "استفاده از تنظیمات هموارسازی لبه‌های سیستم"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "روی عنوان پنجره و برچسب‌های منو اعمال می‌شود. در صورت غیرفعال بودن، Qt متن را به روش معمول نمایش می‌دهد."

@@ -14,6 +14,20 @@ class MenuColorsSettingsTest : public QObject
     Q_OBJECT
 
 private slots:
+    void systemAntialiasing()
+    {
+        auto settings = Material::InternalSettingsPtr::create();
+        settings->setDefaults();
+        QVERIFY(settings->useSystemAntialiasing());
+        Material::SettingsProvider provider;
+        auto exception = Material::InternalSettingsPtr::create();
+        for (bool enabled : {false, true}) {
+            settings->setUseSystemAntialiasing(enabled);
+            QCOMPARE(Material::cloneInternalSettings(settings)->useSystemAntialiasing(), enabled);
+            QCOMPARE(provider.createMergedSettings(settings, exception)->useSystemAntialiasing(), enabled);
+        }
+    }
+
     void defaultsAndOverrides()
     {
         auto defaults = Material::InternalSettingsPtr::create();

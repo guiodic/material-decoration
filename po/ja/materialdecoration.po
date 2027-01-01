@@ -1066,3 +1066,11 @@ msgstr "Material はウィンドウのタグを確認できませんでした。
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "このウィンドウは Material で装飾されていません。このルールは Material がウィンドウを装飾している場合にのみ適用されます。"
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "システムのアンチエイリアス設定を使用する"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "ウィンドウのタイトルとメニューのラベルに適用します。無効にすると、Qt の標準の方法でテキストを描画します。"

@@ -1642,7 +1642,8 @@ void Decoration::paintCaption(QPainter *painter, const QRectF &repaintRegion) co
         m_captionCache.elidedCaption = QFontMetricsF(font).elidedText(fullCaption, Qt::ElideMiddle, drawingRect.width());
     }
 
-    if (!m_captionRenderer.draw(*painter, drawingRect, m_captionCache.elidedCaption, alignment)) {
+    if (!m_internalSettings->useSystemAntialiasing()
+        || !m_captionRenderer.draw(*painter, drawingRect, m_captionCache.elidedCaption, alignment)) {
         painter->drawText(drawingRect, alignment | Qt::TextSingleLine | Qt::AlignVCenter, m_captionCache.elidedCaption);
     }
     painter->restore();

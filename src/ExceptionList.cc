@@ -39,6 +39,7 @@ void copyInternalSettings(const InternalSettingsPtr &src, const InternalSettings
     if (!src || !dst) {
         return;
     }
+    dst->setUseSystemAntialiasing(src->useSystemAntialiasing());
     dst->setTitleAlignment(src->titleAlignment());
     dst->setButtonSize(src->buttonSize());
     dst->setActiveOpacity(src->activeOpacity());

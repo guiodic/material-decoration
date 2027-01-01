@@ -1059,3 +1059,11 @@ msgstr "Το Material δεν μπόρεσε να ελέγξει την ετικ�
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Το Material δεν διακοσμεί αυτό το παράθυρο. Ο κανόνας ισχύει μόνο όταν το παράθυρο διακοσμείται από το Material."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Χρήση των ρυθμίσεων εξομάλυνσης του συστήματος"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Ισχύει για τον τίτλο του παραθύρου και τις ετικέτες του μενού. Αν απενεργοποιηθεί, το Qt εμφανίζει το κείμενο με τον συνήθη τρόπο."

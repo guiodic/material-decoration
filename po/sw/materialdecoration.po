@@ -1052,3 +1052,11 @@ msgstr "Material haikuweza kukagua lebo ya dirisha. Unaweza kuiweka mwenyewe."
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Material haipambi dirisha hili kwa sasa. Kanuni hii inatumika tu wakati Material inapopamba dirisha hili."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Tumia mipangilio ya mfumo ya kulainisha kingo"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Hutumika kwa kichwa cha dirisha na lebo za menyu. Chaguo hili likizimwa, Qt huonyesha maandishi kwa njia ya kawaida."
