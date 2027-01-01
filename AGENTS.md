@@ -144,7 +144,7 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
 - Persists JSON state in `$XDG_STATE_HOME/material-window-staterc`.
 - Identify v4 layouts by logical screen rectangles, primary status (first in `screenOrder`), desktop UUIDs and grid. Ignore connector names, hardware identity, explicit scale and secondary order.
 - Prefer exact v4 entries. Try connector-based and then hardware-specific v3 hashes. Remove a migrated entry only after a successful sync. No migration between development builds of v4 is required.
-- Keep `LastPrimary` as an independent copy of the active layout’s primary placement. Only active saves update or clear it. Migration and edits to a previous layout affect exact entries only.
+- Keep `LastPrimary` as an independent copy of the active layout’s primary placement. Only active saves with known primary and destination outputs update or clear it. Migration and edits to a previous layout affect exact entries only.
 - Preserve the source origin (`outputPosition`) and destination origin (`outputOrigin`). Fall back to the current primary only if the last save for the same app, tag and desktop configuration was on the primary.
 - Automatically suspends when KWin's `rememberwindowpositionsEnabled` plugin is active (`kwinrc` -> `Plugins`).
 - Read `WINDOW_RESTORATION.md` before changing `src/WindowState*`, `src/WindowStateScope*`, or restoration logic in `main.js`, and verify with `windowstate` and `tilingscript`.

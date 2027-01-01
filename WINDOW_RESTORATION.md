@@ -18,7 +18,8 @@ Changing the primary between distinct rectangles creates a new layout. Reorderin
 does not. Connector names, monitor hardware, explicit scale, desktop names and
 the active desktop are excluded. Scaling can still change logical geometry.
 
-**Select the saved position.** A valid exact v4 entry takes precedence. The script
+**Select the saved position.** A valid exact v4 entry takes precedence. It requires a numeric position,
+both screen origins and a list of desktop IDs (which may be empty). The script
 matches the destination by its logical origin (`outputOrigin`). For screens
 sharing an origin, Material also records dimensions and primary status. If the
 destination remains ambiguous, KWin's screen choice takes precedence. The saved
@@ -36,7 +37,8 @@ sync. Other configurations are migrated when encountered.
 **Primary screen fallback.** If neither exact nor migrated data is available
 when opening a window, Material checks `LastPrimary` for the same application,
 tag and virtual desktop configuration. Saving on the primary stores an independent
-copy of the window state. Saving on a secondary clears it.
+copy of the window state. Saving on a secondary clears it. If the primary or the
+window’s output cannot be identified, Material leaves the copy untouched.
 The window can reopen at the same offset on the current primary whenever
 that screen is known, including after a primary swap or resolution change. The normal screen preference,
 work-area limits and tiling rules still apply. A lookup alone does not save a

@@ -54,9 +54,8 @@ QVariantMap position(const QVariant &value)
 bool validPosition(const QVariantMap &g)
 {
     for (const char *name : {"x", "y"}) {
-        bool ok = false;
-        const double n = g.value(QLatin1String(name)).toDouble(&ok);
-        if (!ok || !std::isfinite(n)) return false;
+        const auto n = QJsonValue::fromVariant(g.value(QLatin1String(name)));
+        if (!n.isDouble() || !std::isfinite(n.toDouble())) return false;
     }
     return true;
 }
@@ -161,14 +160,18 @@ QVariantMap positionState(const QVariantMap &state)
 {
     if (state.value("version").toInt() != 4) return {};
     const auto coordinates = state.value("position").toMap();
-    if (!validPosition(coordinates)) return {};
-    QVariantMap saved{{"version", 4}, {"position", QVariantMap{{"x", coordinates.value("x")}, {"y", coordinates.value("y")}}},
-                      {"desktopIds", state.value("desktopIds")}, {"onAllDesktops", state.value("onAllDesktops").toBool()},
-                      {"outputName", state.value("outputName")}};
     const auto output = state.value("outputPosition").toMap();
-    if (validPosition(output)) saved.insert("outputPosition", QVariantMap{{"x", output.value("x")}, {"y", output.value("y")}});
     const auto destination = state.value("outputOrigin").toMap();
-    if (validPosition(destination)) saved.insert("outputOrigin", destination);
+    const auto desktops = state.value("desktopIds");
+    if (!validPosition(coordinates) || !validPosition(output) || !validPosition(destination)) return {};
+    if (desktops.typeId() != QMetaType::QStringList && desktops.typeId() != QMetaType::QVariantList) return {};
+    for (const auto &id : desktops.toList()) {
+        if (id.typeId() != QMetaType::QString) return {};
+    }
+    QVariantMap saved{{"version", 4}, {"position", QVariantMap{{"x", coordinates.value("x")}, {"y", coordinates.value("y")}}},
+                      {"desktopIds", desktops}, {"onAllDesktops", state.value("onAllDesktops").toBool()},
+                      {"outputName", state.value("outputName")}, {"outputOrigin", destination},
+                      {"outputPosition", QVariantMap{{"x", output.value("x")}, {"y", output.value("y")}}}};
     const auto tile = state.value("tile").toMap();
     const QString kind = tile.value("kind").toString();
     if (kind == QLatin1String("quick")) {
@@ -271,9 +274,12 @@ static bool storeWindowState(const QString &key, const QVariantMap &state, const
     group.writeEntry("State", json);
     // Keep an independent copy. A later manual move can rewrite the exact layout.
     auto *tracker = WindowStateScope::self();
-    if (updateLast && scope == tracker->current() && !tracker->desktopScope().isEmpty()) {
+    // An unknown role during reconfiguration is not evidence of a secondary save.
+    if (updateLast && scope == tracker->current() && !tracker->desktopScope().isEmpty()
+        && !tracker->primaryOrigin().isEmpty()
+        && tracker->origin(saved.value("outputName").toString()) == saved.value("outputOrigin").toMap()) {
         auto last = KConfigGroup(config, key).group("LastPrimary").group(tracker->desktopScope());
-        if (!tracker->primaryOrigin().isEmpty() && saved.value("outputOrigin").toMap() == tracker->primaryOrigin()) {
+        if (saved.value("outputName").toString() == tracker->primaryName()) {
             last.writeEntry("State", json);
         } else {
             last.deleteGroup();
@@ -336,7 +342,7 @@ QVariantMap readCurrentWindowState(const QString &key, const QString &scope, boo
     if (!allowFallback || primary.isEmpty()) return {};
     const auto last = app.group("LastPrimary").group(tracker->desktopScope());
     auto saved = readSavedState(last);
-    if (!validPosition(saved.value("outputPosition").toMap())) return {};
+    if (saved.isEmpty()) return {};
     saved.insert("outputOrigin", primary);
     saved.insert("outputName", tracker->primaryName());
     return saved;
