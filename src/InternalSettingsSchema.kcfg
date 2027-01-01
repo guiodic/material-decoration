@@ -196,6 +196,9 @@
         <entry name="ExceptionPattern" type="String">
             <default></default>
         </entry>
+        <entry name="ExceptionTagOrRole" type="String">
+            <default></default>
+        </entry>
         <entry name="ExceptionType" type="Int">
             <default>1</default>
         </entry>

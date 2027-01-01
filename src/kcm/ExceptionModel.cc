@@ -49,6 +49,9 @@ QVariant ExceptionModel::data(const QModelIndex &index, int role) const
         if (pattern.isEmpty()) {
             pattern = i18n("Empty pattern");
         }
+        if (static_cast<ExceptionType>(exception->exceptionType()) == ExceptionType::WindowClass && !exception->exceptionTagOrRole().isEmpty()) {
+            return i18n("%1 (Class, tag or role: %2)", pattern, exception->exceptionTagOrRole());
+        }
         const QString typeStr = (static_cast<ExceptionType>(exception->exceptionType()) == ExceptionType::WindowTitle) ? i18n("Title") : i18n("Class");
         return QStringLiteral("%1 (%2)").arg(pattern, typeStr);
     } else if (role == Qt::CheckStateRole) {

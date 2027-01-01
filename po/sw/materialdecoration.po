@@ -719,15 +719,13 @@ msgstr "Acha KWin ipange madirisha ya ziada ya programu ileile"
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"Ikiwa dirisha jingine la kawaida la programu ileile tayari limefunguliwa,\n"
-"huiachia KWin mahali, skrini, eneo-kazi pepe na upangaji wa vigae.\n"
-"Dirisha la kwanza bado hurejesha hali iliyohifadhiwa.\n"
+"KWin hupanga madirisha ya ziada ya programu ileile yenye lebo sawa ya Wayland.\n"
+"Dirisha la kwanza kwa kila lebo na la kwanza lisilo na lebo hurejesha hali iliyohifadhiwa.\n"
 "Ikizimwa, hutumia mipangilio ya kurejesha pia kwa madirisha\n"
 "ya ziada, na hupanga yanayofunikana kwa ngazi."
 
@@ -1021,3 +1019,31 @@ msgstr "Rejesha upachikaji kwenye kingo au mpangilio maalumu wa vigae uliohifadh
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "Usimamizi wa madirisha umezimwa wakati Remember Window Positions imewashwa katika hati za KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Si lazima"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Lebo au jukumu la dirisha:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Weka lebo ya Wayland au jukumu la dirisha la X11/XWayland. Thamani lazima ilingane kikamilifu, hata kwa herufi kubwa na ndogo. Acha sehemu hii wazi ili kujumuisha madirisha yote ya darasa hili."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (darasa, lebo au jukumu: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Linganisha pia lebo au jukumu: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material haikuweza kukagua lebo ya dirisha. Unaweza kuiweka mwenyewe."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Material haipambi dirisha hili kwa sasa. Kanuni hii inatumika tu wakati Material inapopamba dirisha hili."

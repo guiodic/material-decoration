@@ -722,15 +722,13 @@ msgstr "Ανάθεση στο KWin της τοποθέτησης πρόσθετ�
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"Όταν είναι ήδη ανοιχτό άλλο κανονικό παράθυρο της ίδιας εφαρμογής, αφήνει στο\n"
-"KWin τη θέση, την οθόνη, την εικονική επιφάνεια εργασίας και την παράθεση.\n"
-"Το πρώτο παράθυρο εξακολουθεί να επαναφέρει την αποθηκευμένη κατάσταση.\n"
+"Το KWin τοποθετεί τα επιπλέον παράθυρα της ίδιας εφαρμογής με την ίδια ετικέτα Wayland.\n"
+"Το πρώτο παράθυρο ανά ετικέτα και το πρώτο χωρίς ετικέτα ανακτούν την αποθηκευμένη κατάστασή τους.\n"
 "Αν απενεργοποιηθεί, οι ρυθμίσεις επαναφοράς εφαρμόζονται και στα\n"
 "πρόσθετα παράθυρα, με κλιμακωτή τοποθέτηση όσων επικαλύπτονται."
 
@@ -1028,3 +1026,31 @@ msgstr "Επαναφορά της αποθηκευμένης προσκόλλη�
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "Η διαχείριση παραθύρων απενεργοποιείται όταν το Remember Window Positions είναι ενεργό στα σενάρια KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Προαιρετικό"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Ετικέτα ή ρόλος παραθύρου:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Εισαγάγετε την ετικέτα Wayland ή τον ρόλο παραθύρου X11/XWayland. Απαιτείται πάντα ακριβής αντιστοίχιση με διάκριση πεζών και κεφαλαίων. Αφήστε το πεδίο κενό για να συμπεριλάβετε όλα τα παράθυρα της κλάσης."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (κλάση, ετικέτα ή ρόλος: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Αντιστοίχιση και της ετικέτας ή του ρόλου: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Το Material δεν μπόρεσε να ελέγξει την ετικέτα του παραθύρου. Μπορείτε να την εισαγάγετε χειροκίνητα."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Το Material δεν διακοσμεί αυτό το παράθυρο. Ο κανόνας ισχύει μόνο όταν το παράθυρο διακοσμείται από το Material."

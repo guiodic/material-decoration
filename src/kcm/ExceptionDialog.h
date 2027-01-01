@@ -47,6 +47,7 @@ private slots:
     void onHideTitleBarToggled(bool checked);
 
 private:
+    QLineEdit *m_tagOrRole = nullptr;
     QLineEdit *m_patternLineEdit = nullptr;
     QComboBox *m_exceptionTypeCombo = nullptr;
     QComboBox *m_matchingModeCombo = nullptr;

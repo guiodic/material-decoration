@@ -556,15 +556,13 @@ msgstr "KWin extra vensters van dezelfde toepassing laten plaatsen"
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"Als een ander normaal venster van dezelfde toepassing open is, bepaalt\n"
-"KWin de positie, het scherm, het virtuele bureaublad en de tegelindeling.\n"
-"Het eerste venster herstelt nog steeds de opgeslagen toestand.\n"
+"KWin plaatst extra vensters van dezelfde toepassing met dezelfde Wayland-tag.\n"
+"Het eerste venster per tag en het eerste venster zonder tag krijgen hun opgeslagen toestand terug.\n"
 "Anders gelden de herstelinstellingen ook voor extra\n"
 "vensters en worden overlappende vensters trapsgewijs geplaatst."
 
@@ -889,3 +887,31 @@ msgstr "Herstel de opgeslagen plaatsing aan schermranden of in aangepaste tegels
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "Vensterbeheer is uitgeschakeld zolang Remember Window Positions is ingeschakeld bij de KWin-scripts."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Optioneel"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Venstertag of -rol:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Voer de Wayland-tag of de vensterrol onder X11/XWayland in. De waarde moet altijd exact overeenkomen, inclusief hoofdletters en kleine letters. Laat dit veld leeg om alle vensters van de klasse op te nemen."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (klasse, tag of rol: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Ook tag of rol vergelijken: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material kon de venstertag niet controleren. U kunt deze handmatig invoeren."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Material verzorgt de decoratie van dit venster momenteel niet. De regel geldt alleen wanneer Material het venster decoreert."

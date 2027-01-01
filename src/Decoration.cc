@@ -30,6 +30,7 @@
 #include "TilingPopup.h"
 #include "TilingController.h"
 #include "WindowState.h"
+#include "WindowInfoService.h"
 #include "AppMenuButtonGroup.h"
 #include "BoxShadowHelper.h"
 #include "BuildConfig.h"
@@ -489,17 +490,21 @@ bool Decoration::init()
             this, &Decoration::onShadedChanged);
 
     connect(decoratedClient, &KDecoration3::DecoratedWindow::captionChanged,
-            this, [this] {
-                auto newSettings = SettingsProvider::self()->internalSettings(this);
-                if (newSettings != m_internalSettings) {
-                    setInternalSettings(newSettings);
-                    applySettings();
-                } else {
-                    invalidateCaptionCache();
-                    update(titleBar());
-                }
-            });
-    
+            this, &Decoration::updateWindowException);
+#if HAVE_KDEC_TAG
+    connect(decoratedClient, &KDecoration3::DecoratedWindow::tagChanged,
+            this, &Decoration::updateWindowException);
+#endif
+    if (auto *owner = parent()) {
+        const auto slot = metaObject()->method(metaObject()->indexOfSlot("updateWindowException()"));
+        for (const char *name : {"tag", "windowRole"}) {
+            const auto property = owner->metaObject()->property(owner->metaObject()->indexOfProperty(name));
+            if (property.hasNotifySignal()) {
+                connect(owner, property.notifySignal(), this, slot);
+            }
+        }
+    }
+
     connect(decoratedClient, &KDecoration3::DecoratedWindow::activeChanged,
         this, &Decoration::updateColorAppearance);
     connect(decoratedClient, &KDecoration3::DecoratedWindow::paletteChanged,
@@ -574,6 +579,11 @@ bool Decoration::init()
     
     applySettings();
 
+    if (parent()) {
+        static WindowInfoService service;
+        service.track(this);
+    }
+
     return true;
 }
 
@@ -635,6 +645,18 @@ void Decoration::applySettings()
     updateTitleBarHoverState();
     update();
     Q_EMIT menuPaletteSettingsChanged();
+}
+
+void Decoration::updateWindowException()
+{
+    auto newSettings = SettingsProvider::self()->internalSettings(this);
+    if (newSettings != m_internalSettings) {
+        setInternalSettings(newSettings);
+        applySettings();
+    } else {
+        invalidateCaptionCache();
+        update(titleBar());
+    }
 }
 
 void Decoration::reconfigure()

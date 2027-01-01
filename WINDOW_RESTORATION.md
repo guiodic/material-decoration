@@ -105,13 +105,15 @@ independently.
   Collision checks consider matching screen, desktop and activity contexts. The
   **Let KWin place additional windows of the same application** option (on by
   default) bypasses restoration when another normal, non-transient window of the
-  same application is already open, including on another screen or desktop or
-  when minimized. This comparison uses App ID (falling back to resource class),
-  independently of Wayland tags. Position, screen, desktop and tiling are then
+  same application with the same Wayland tag is already open, even on another
+  screen or desktop or when minimized. The comparison uses the App ID (falling
+  back to resource class) and the tag, just like the saved state. Untagged
+  windows form a separate group for each application.
+  Position, screen, desktop and tiling are then
   left to KWin. Inherited tile sizes are still corrected using a matching live
   sibling's normal size, keeping KWin's position unless a small adjustment is
-  needed to stay on the same screen. The first window still uses saved
-  restoration. The additional window's placement is tracked and saved normally.
+  needed to stay on the same screen. The first window in each group uses
+  its saved state. The additional window's placement is tracked and saved normally.
 - **Disconnected screens:** automatic relocation to a remaining screen preserves
   the old configuration's placement. An interactive move or resize afterwards
   also updates the preceding configuration at closure or the next configuration

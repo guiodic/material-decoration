@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include "BuildConfig.h"
 #include <KDecoration3/DecoratedWindow>
 #include <QMenu>
 #include <KDecoration3/Private/DecoratedWindowPrivate>
@@ -10,11 +11,27 @@
 namespace MaterialTest
 {
 // Supply compositor state to a real KDecoration DecoratedWindow.
-class Window : public KDecoration3::DecoratedWindowPrivateV3
+#if HAVE_KDEC_TAG
+using WindowBase = KDecoration3::DecoratedWindowPrivateV5;
+#else
+using WindowBase = KDecoration3::DecoratedWindowPrivateV3;
+#endif
+class Window : public WindowBase
 {
 public:
     Window(KDecoration3::DecoratedWindow *window, KDecoration3::Decoration *decoration)
-        : DecoratedWindowPrivateV3(window, decoration) {}
+        : WindowBase(window, decoration) {}
+#if HAVE_KDEC_TAG
+    bool isExcludedFromCapture() const override { return false; }
+    void requestToggleExcludeFromCapture() override {}
+    QString tag() const override { return tagText; }
+    void setTag(const QString &value)
+    {
+        tagText = value;
+        Q_EMIT window()->tagChanged();
+    }
+    QString tagText;
+#endif
     bool showPopups = false;
     QString applicationMenuServiceName() const override { return {}; }
     QString applicationMenuObjectPath() const override { return {}; }
@@ -36,6 +53,7 @@ public:
         Q_EMIT window()->resizeableChanged(value);
     }
     QString captionText;
+    QString classText;
     QPalette colors;
 
     bool isActive() const override { return active; }
@@ -67,7 +85,7 @@ public:
     Qt::Edges adjacentScreenEdges() const override { return screenEdges; }
     qreal scale() const override { return outputScale; }
     qreal nextScale() const override { return outputScale; }
-    QString windowClass() const override { return {}; }
+    QString windowClass() const override { return classText; }
     bool hasApplicationMenu() const override { return applicationMenuAvailable; }
     bool isApplicationMenuActive() const override { return false; }
     void requestShowToolTip(const QString &) override {}

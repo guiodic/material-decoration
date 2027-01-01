@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "DecorationTestBackend.h"
 #include "KConfigSync.h"
+#include "../src/kcm/DetectDialog.h"
+
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QPushButton>
 
 #include <array>
 
@@ -36,6 +42,40 @@ public:
     bool specialWindow() const { ++propertyReads; return false; }
 private:
     const QUuid id = QUuid::createUuid();
+};
+
+class ExceptionWindow : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString tag MEMBER tag NOTIFY tagChanged)
+    Q_PROPERTY(QString windowRole MEMBER role NOTIFY windowRoleChanged)
+public:
+    QString tag;
+    QString role;
+
+    void setWindowTag(MaterialTest::Bridge &bridge, const QString &value)
+    {
+#if HAVE_KDEC_TAG
+        bridge.client->setTag(value);
+#else
+        Q_UNUSED(bridge)
+        setProperty("tag", value);
+#endif
+    }
+
+Q_SIGNALS:
+    void tagChanged();
+    void windowRoleChanged();
+};
+
+class WindowPicker : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.KWin")
+public:
+    QVariantMap info;
+public Q_SLOTS:
+    QVariantMap queryWindowInfo() const { return info; }
 };
 
 class DecorationStateTest : public QObject
@@ -105,6 +145,85 @@ private slots:
         QVERIFY(MaterialTest::syncConfig(config));
     }
 
+    void detectWindowTag()
+    {
+        WindowPicker picker;
+        auto bus = QDBusConnection::sessionBus();
+        QVERIFY(bus.registerObject(QStringLiteral("/KWin"), &picker, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerService(QStringLiteral("org.kde.KWin")));
+        const auto cleanup = qScopeGuard([&] {
+            bus.unregisterService(QStringLiteral("org.kde.KWin"));
+            bus.unregisterObject(QStringLiteral("/KWin"));
+        });
+        const auto id = QUuid::createUuid();
+        picker.info = {{QStringLiteral("uuid"), id.toString(QUuid::WithoutBraces)},
+                       {QStringLiteral("resourceClass"), QStringLiteral("editor")},
+                       {QStringLiteral("caption"), QStringLiteral("Settings")}};
+        Material::DetectDialog dialog(true, nullptr);
+        auto *ok = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+        auto *option = dialog.findChild<QCheckBox *>();
+        const auto detect = [&](const QString &expected, bool lookupFailed = false) {
+            QVERIFY(QMetaObject::invokeMethod(&dialog, "detectWindow"));
+            QTRY_VERIFY(ok->isEnabled());
+            QCOMPARE(dialog.windowClass(), QStringLiteral("editor"));
+            QCOMPARE(dialog.caption(), QStringLiteral("Settings"));
+            const auto selection = dialog.selectedTagOrRole();
+            QCOMPARE(selection.has_value(), !lookupFailed);
+            const auto previous = QStringLiteral("preferences");
+            QCOMPARE(selection.value_or(previous), lookupFailed ? previous : QString());
+            QCOMPARE(option->isHidden(), expected.isEmpty());
+            if (!expected.isEmpty()) {
+                option->setChecked(true);
+                QCOMPARE(dialog.selectedTagOrRole().value_or(QString()), expected);
+            }
+        };
+        detect({}, true); // No decoration service yet.
+        const auto unavailable = dialog.findChild<QLabel *>()->text();
+        ExceptionWindow owner;
+        owner.setProperty("internalId", id);
+        MaterialTest::Bridge bridge;
+        auto decoration = create(bridge, &owner);
+        QVERIFY(decoration);
+        decoration->create();
+        decoration->setSettings(std::make_shared<KDecoration3::DecorationSettings>(&bridge));
+        QVERIFY(decoration->init());
+        detect({});
+        const auto untagged = dialog.findChild<QLabel *>()->text();
+        QVERIFY(untagged != unavailable);
+        owner.setWindowTag(bridge, QStringLiteral("preferences"));
+        picker.info.insert(QStringLiteral("uuid"), QUuid::createUuid().toString());
+        detect({}, true);
+        const auto undecorated = dialog.findChild<QLabel *>()->text();
+        QVERIFY(undecorated != untagged);
+        QVERIFY(undecorated != unavailable);
+        picker.info.insert(QStringLiteral("role"), QStringLiteral("direct-role"));
+        detect(QStringLiteral("direct-role"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+        Material::DetectDialog titleDialog(false, nullptr);
+        QVERIFY(QMetaObject::invokeMethod(&titleDialog, "detectWindow"));
+        QTRY_COMPARE(titleDialog.findChild<QLabel *>()->text(), undecorated);
+        picker.info.remove(QStringLiteral("uuid"));
+        detect(QStringLiteral("direct-role"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), untagged);
+        picker.info.remove(QStringLiteral("role"));
+        detect({}, true);
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), unavailable);
+        picker.info.insert(QStringLiteral("uuid"), id.toString(QUuid::WithoutBraces));
+        detect(QStringLiteral("preferences"));
+        picker.info.insert(QStringLiteral("role"), QStringLiteral("direct-role"));
+        detect(QStringLiteral("direct-role"));
+        picker.info.insert(QStringLiteral("tag"), QStringLiteral("direct-tag"));
+        detect(QStringLiteral("direct-tag"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), untagged);
+        decoration.reset();
+        detect(QStringLiteral("direct-tag"));
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+        picker.info.remove(QStringLiteral("tag"));
+        picker.info.remove(QStringLiteral("role"));
+        detect({}, true);
+        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+    }
+
     void inactiveTilingAccess_data()
     {
         QTest::addColumn<bool>("longPress");
@@ -165,6 +284,56 @@ private slots:
         }
         if (scriptAvailable && longPress) QVERIFY(owner.propertyReads > 0);
         else QCOMPARE(owner.propertyReads, 0);
+    }
+
+    void classWithTagOrRole()
+    {
+        auto config = KSharedConfig::openConfig(QStringLiteral("kdecoration_materialrc"));
+        config->group(QStringLiteral("Windeco")).writeEntry("CornerRadius", 8);
+        auto exception = config->group(QStringLiteral("Windeco Exception 0"));
+        exception.writeEntry("ExceptionPattern", "editor");
+        exception.writeEntry("ExceptionType", 1);
+        exception.writeEntry("ExceptionTagOrRole", "preferences");
+        exception.writeEntry("Mask", 1 << 4); // SquareCorners
+        exception.writeEntry("SquareCorners", true);
+        QVERIFY(MaterialTest::syncConfig(config));
+        const auto cleanup = qScopeGuard([&] {
+            exception.deleteGroup();
+            MaterialTest::syncConfig(config);
+        });
+
+        ExceptionWindow owner;
+        MaterialTest::Bridge bridge;
+        auto decoration = create(bridge, &owner);
+        QVERIFY(decoration);
+        bridge.client->classText = QStringLiteral("editor Editor");
+        decoration->create();
+        decoration->setSettings(std::make_shared<KDecoration3::DecorationSettings>(&bridge));
+        QVERIFY(decoration->init());
+        Q_EMIT decoration->settings()->reconfigured();
+        const auto square = [&] {
+            decoration->apply(decoration->nextState()->clone());
+            return decoration->currentState()->borderRadius() == KDecoration3::BorderRadius();
+        };
+        QVERIFY(!square());
+        owner.setWindowTag(bridge, QStringLiteral("preferences"));
+        QVERIFY(square());
+        owner.setWindowTag(bridge, QStringLiteral("Preferences"));
+        QVERIFY(!square());
+        owner.setWindowTag(bridge, QString());
+        QVERIFY(!square());
+#if HAVE_KDEC_TAG
+        // A pre-V5 compositor only notifies the parent property.
+        owner.setProperty("tag", QStringLiteral("preferences"));
+        QVERIFY(square());
+        owner.setProperty("tag", QString());
+        QVERIFY(!square());
+#endif
+        owner.setProperty("windowRole", QStringLiteral("preferences"));
+        QVERIFY(square());
+        bridge.client->classText = QStringLiteral("other");
+        Q_EMIT decoration->settings()->reconfigured();
+        QVERIFY(!square());
     }
 
     void shadowReuse_data()

@@ -724,15 +724,13 @@ msgstr "同じアプリケーションの追加ウィンドウの配置を KWin 
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"同じアプリケーションの通常ウィンドウがすでに開いている場合、\n"
-"位置、画面、仮想デスクトップ、タイル配置を KWin に任せます。\n"
-"最初のウィンドウは引き続き保存された状態を復元します。\n"
+"同じアプリケーションで同じ Wayland タグを持つ追加のウィンドウは KWin が配置します。\n"
+"各タグの最初のウィンドウとタグのない最初のウィンドウは、保存された状態に戻ります。\n"
 "無効にすると、追加ウィンドウにも復元設定を適用し、\n"
 "重なるウィンドウは少しずつずらして配置します。"
 
@@ -1035,3 +1033,31 @@ msgstr "ウィンドウを再度開くときに、保存された画面端への
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "KWin スクリプトの Remember Window Positions が有効な間、ウィンドウ管理は無効になります。"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "任意"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "ウィンドウのタグまたはロール:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Wayland のタグまたは X11/XWayland のウィンドウロールを入力してください。この項目では常に大文字と小文字を区別して完全一致を判定します。空欄にすると、このクラスのすべてのウィンドウが対象になります。"
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (クラス、タグまたはロール: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "タグまたはロールも照合する: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material はウィンドウのタグを確認できませんでした。手動で入力できます。"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "このウィンドウは Material で装飾されていません。このルールは Material がウィンドウを装飾している場合にのみ適用されます。"

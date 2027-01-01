@@ -39,6 +39,8 @@ private slots:
         auto config = KSharedConfig::openConfig(directory.filePath(QStringLiteral("exceptionsrc")), KConfig::SimpleConfig);
         for (bool enabled : {false, true}) {
             auto exception = Material::InternalSettingsPtr::create();
+            exception->setExceptionTagOrRole(QStringLiteral("preferences"));
+            QCOMPARE(Material::cloneInternalSettings(exception)->exceptionTagOrRole(), QStringLiteral("preferences"));
             exception->setExceptionPattern(QStringLiteral("test-window"));
             exception->setMask(Material::ExceptionMask::MenusFollowDecorationColors);
             exception->setMenusFollowDecorationColors(enabled);
@@ -49,6 +51,7 @@ private slots:
             Material::ExceptionList loaded;
             loaded.readConfig(config);
             QCOMPARE(loaded.exceptions().size(), 1);
+            QCOMPARE(loaded.exceptions().first()->exceptionTagOrRole(), QStringLiteral("preferences"));
             QVERIFY(loaded.exceptions().first()->mask() & Material::ExceptionMask::MenusFollowDecorationColors);
             QCOMPARE(loaded.exceptions().first()->menusFollowDecorationColors(), enabled);
         }
@@ -64,6 +67,7 @@ private slots:
         Material::ExceptionList loaded;
         loaded.readConfig(config);
         QCOMPARE(loaded.exceptions().size(), 1);
+        QVERIFY(loaded.exceptions().first()->exceptionTagOrRole().isEmpty());
         QVERIFY(!(loaded.exceptions().first()->mask() & Material::ExceptionMask::MenusFollowDecorationColors));
         auto defaults = Material::InternalSettingsPtr::create();
         defaults->setMenusFollowDecorationColors(true);

@@ -722,15 +722,13 @@ msgstr "سپردن چیدمان پنجره‌های اضافی یک برنامه
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"اگر پنجرهٔ عادی دیگری از همان برنامه باز باشد، جای\n"
-"پنجره، نمایشگر، میزکار مجازی و چیدمان را به KWin می‌سپارد.\n"
-"پنجرهٔ نخست همچنان وضعیت ذخیره‌شده را بازیابی می‌کند.\n"
+"KWin پنجره‌های اضافی همان برنامه را با برچسب یکسان Wayland جای‌گذاری می‌کند.\n"
+"اولین پنجرهٔ هر برچسب و اولین پنجرهٔ بدون برچسب وضعیت ذخیره‌شدهٔ خود را بازیابی می‌کنند.\n"
 "اگر غیرفعال باشد، تنظیمات بازیابی برای پنجره‌های اضافی نیز\n"
 "اعمال می‌شوند و پنجره‌های هم‌پوشان به‌صورت آبشاری چیده می‌شوند."
 
@@ -1030,3 +1028,31 @@ msgstr "هنگام باز کردن دوبارهٔ پنجره، چسبیدن به
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "وقتی Remember Window Positions در اسکریپت‌های KWin فعال است، مدیریت پنجره‌ها غیرفعال می‌شود."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "اختیاری"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "برچسب یا نقش پنجره:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "برچسب Wayland یا نقش پنجره در X11/XWayland را وارد کنید. مقدار باید همیشه با رعایت بزرگی و کوچکی حروف دقیقاً مطابقت داشته باشد. برای گنجاندن همهٔ پنجره‌های این رده، این فیلد را خالی بگذارید."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (رده، برچسب یا نقش: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "برچسب یا نقش نیز بررسی شود: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material نتوانست برچسب پنجره را بررسی کند. می‌توانید آن را دستی وارد کنید."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "این پنجره در حال حاضر با Material تزیین نمی‌شود. این قاعده تنها زمانی اعمال می‌شود که Material پنجره را تزیین کند."

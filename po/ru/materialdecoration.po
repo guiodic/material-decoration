@@ -718,15 +718,13 @@ msgstr "Размещение дополнительных окон того же
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"Если уже открыто другое обычное окно того же приложения, передаёт\n"
-"KWin выбор положения, экрана, виртуального рабочего стола и мозаичного размещения.\n"
-"Первое окно по-прежнему восстанавливает сохранённое состояние.\n"
+"KWin размещает дополнительные окна того же приложения с той же меткой Wayland.\n"
+"Для первого окна с каждой меткой и первого окна без метки восстанавливается сохранённое состояние.\n"
 "Если выключено, применяет настройки восстановления также к\n"
 "дополнительным окнам, располагая перекрывающиеся окна каскадом."
 
@@ -1010,3 +1008,31 @@ msgstr "Восстанавливать сохранённую привязку �
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "Управление окнами отключено, пока Remember Window Positions включён в сценариях KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Необязательно"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Метка или роль окна:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Введите метку Wayland или роль окна в X11/XWayland. В этом поле всегда требуется точное совпадение с учётом регистра. Оставьте поле пустым, чтобы включить все окна этого класса."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (класс, метка или роль: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Также проверять метку или роль: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Не удалось проверить метку окна с помощью Material. Её можно ввести вручную."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Сейчас окно не оформлено с помощью Material. Правило действует только для окон с оформлением Material."

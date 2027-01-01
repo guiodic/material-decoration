@@ -61,6 +61,14 @@ ExceptionDialog::ExceptionDialog(QWidget *parent)
     m_exceptionTypeCombo->setCurrentIndex(1); // Window Class default
     criteriaLayout->addRow(i18n("Match against:"), m_exceptionTypeCombo);
 
+    m_tagOrRole = new QLineEdit(this);
+    m_tagOrRole->setPlaceholderText(i18n("Optional"));
+    m_tagOrRole->setToolTip(i18n("Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."));
+    criteriaLayout->addRow(i18n("Window tag or role:"), m_tagOrRole);
+    connect(m_exceptionTypeCombo, &QComboBox::currentIndexChanged, this, [this, criteriaLayout](int index) {
+        criteriaLayout->setRowVisible(m_tagOrRole, index == static_cast<int>(ExceptionType::WindowClass));
+    });
+
     m_matchingModeCombo = new QComboBox(this);
     m_matchingModeCombo->setToolTip(i18n("Exact Match requires the whole value.\nSubstring Match finds the text anywhere within it.\nMatching is case-insensitive and does not use regular expressions."));
     m_matchingModeCombo->addItems({i18n("Exact Match"), i18n("Substring Match")});
@@ -130,11 +138,14 @@ void ExceptionDialog::onHideTitleBarToggled(bool checked)
 
 void ExceptionDialog::onDetectClicked()
 {
-    DetectDialog dialog(this);
+    DetectDialog dialog(m_exceptionTypeCombo->currentIndex() == static_cast<int>(ExceptionType::WindowClass), this);
     if (dialog.exec() == QDialog::Accepted) {
         QString text;
         if (m_exceptionTypeCombo->currentIndex() == 1) { // Window Class
             text = dialog.windowClass();
+            if (const auto tagOrRole = dialog.selectedTagOrRole()) {
+                m_tagOrRole->setText(*tagOrRole);
+            }
         } else { // Window Title
             text = dialog.caption();
         }
@@ -151,6 +162,7 @@ void ExceptionDialog::setException(const InternalSettingsPtr &exception)
         return;
     }
 
+    m_tagOrRole->setText(exception->exceptionTagOrRole());
     m_patternLineEdit->setText(exception->exceptionPattern());
     const int typeIndex = qBound(0, exception->exceptionType(), m_exceptionTypeCombo->count() - 1);
     m_exceptionTypeCombo->setCurrentIndex(typeIndex);
@@ -180,6 +192,8 @@ void ExceptionDialog::applyToException(InternalSettingsPtr &exception)
 
     exception->setExceptionPattern(m_patternLineEdit->text().trimmed());
     exception->setExceptionType(m_exceptionTypeCombo->currentIndex());
+    exception->setExceptionTagOrRole(exception->exceptionType() == static_cast<int>(ExceptionType::WindowClass)
+                                         ? m_tagOrRole->text().trimmed() : QString());
     exception->setMatchingMode(m_matchingModeCombo->currentIndex());
 
     int mask = ExceptionMask::HideTitleBar |

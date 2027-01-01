@@ -575,7 +575,8 @@ private slots:
             return;
         }
         bool workspaceAvailable = true;
-        const bool keepPlacement = m_keepKWinPlacement || applyKWinPlacementForAdditionalWindow(&workspaceAvailable);
+        const bool newPlacement = !m_keepKWinPlacement && applyKWinPlacementForAdditionalWindow(&workspaceAvailable);
+        const bool keepPlacement = m_keepKWinPlacement || newPlacement;
         if (!workspaceAvailable) {
             retry();
             return;
@@ -584,6 +585,9 @@ private slots:
         const auto inheritedSize = siblingNormalSize();
         if (keepPlacement && inheritedSize.isEmpty()) return;
         refreshState();
+        // Reapply the grant after a late tag change only on the initial placement.
+        // A retry may be running under a different screen configuration.
+        if (newPlacement) m_saveAllowed.insert(m_stateScope, true);
         if (m_state.isEmpty() && inheritedSize.isEmpty()) return;
         auto state = keepPlacement || m_state.isEmpty() ? captureWindowState(m_window) : m_state;
         if (keepPlacement) state.insert("keepKWinPlacement", true);
@@ -628,11 +632,13 @@ private:
             if (workspaceAvailable) *workspaceAvailable = false;
             return false;
         }
+        // Match the same identity as windowStateKey without hashing every sibling.
+        const auto tag = m_window->property("tag").toString();
         for (const auto &entry : workspace->property("stackingOrder").toList()) {
             auto *other = entry.value<QObject *>();
             if (!other || other == m_window || !other->property("normalWindow").toBool()
                 || other->property("transient").toBool() || other->property("deleted").toBool()
-                || applicationId(other) != app) continue;
+                || applicationId(other) != app || other->property("tag").toString() != tag) continue;
             // Before the first frame this is provisional: identity, settings
             // and the set of open siblings can still change.
             m_retryTimer.stop();
@@ -674,6 +680,8 @@ private:
             m_prepared = false;
             m_prepareFailed = false;
             m_state.clear();
+            // KWin placement can grant permission before the first key is set.
+            if (!m_stateKey.isEmpty() && m_stateKey != key) m_saveAllowed.clear();
             m_stateScope = scope;
             m_stateKey = key;
         }

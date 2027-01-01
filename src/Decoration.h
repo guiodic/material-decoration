@@ -77,6 +77,7 @@ public slots:
     void reconfigure();
 
 private slots:
+    void updateWindowException();
     void onTabletModeChanged(bool mode);
     void closeTilingPopup();
     void cancelButtonActionsForDrag();

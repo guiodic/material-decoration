@@ -556,15 +556,13 @@ msgstr "Lascia a KWin il posizionamento delle altre finestre della stessa applic
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"Quando è già aperta un’altra finestra normale della stessa applicazione,\n"
-"lascia a KWin posizione, schermo, desktop virtuale e affiancamento.\n"
-"La prima finestra continua a usare il ripristino salvato.\n"
+"KWin posiziona le finestre aggiuntive della stessa applicazione con lo stesso tag Wayland.\n"
+"La prima finestra di ogni tag e la prima senza tag recuperano il proprio stato salvato.\n"
 "Se disattivata, applica le impostazioni di ripristino anche alle\n"
 "finestre aggiuntive, disponendo a cascata quelle che si sovrappongono."
 
@@ -897,3 +895,31 @@ msgstr "Ripristina l’aggancio ai bordi o il posizionamento nei riquadri person
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "La gestione delle finestre è disattivata mentre Remember Window Positions è abilitato negli script di KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "Facoltativo"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "Tag o ruolo della finestra:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "Inserisci il tag Wayland o il ruolo della finestra X11/XWayland. Il valore deve corrispondere esattamente, rispettando le maiuscole e le minuscole. Lascia vuoto il campo per includere tutte le finestre della classe."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (classe, tag o ruolo: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "Verifica anche il tag o ruolo: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "Material non ha potuto verificare il tag della finestra. Puoi inserirlo manualmente."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "Questa finestra non è decorata da Material. La regola si applica solo quando Material la decora."

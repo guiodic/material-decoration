@@ -120,6 +120,7 @@ public:
 };
 
 static QList<QVariantMap> immediateRequests;
+static int immediateCalls = 0;
 static bool immediateAvailable = true;
 static bool immediateSucceeds = true;
 static std::function<void()> immediateHook;
@@ -153,6 +154,7 @@ WindowRestoreResult prepareWindowStateImmediately(KDecoration3::Decoration *deco
 }
 WindowRestoreResult restoreWindowStateImmediately(KDecoration3::Decoration *, const QVariantMap &state)
 {
+    ++immediateCalls;
     if (!immediateAvailable) return WindowRestoreResult::Unavailable;
     immediateRequests.append(state);
     if (immediateHook) immediateHook();
@@ -255,7 +257,10 @@ private slots:
         QTest::newRow("policy-disabled") << false << QString("same") << false;
         QTest::newRow("first-window") << true << QString("none") << false;
         QTest::newRow("same-application") << true << QString("same") << true;
-        QTest::newRow("different-tags") << true << QString("tagged") << true;
+        QTest::newRow("same-tag") << true << QString("same-tag") << true;
+        QTest::newRow("different-tags") << true << QString("different-tags") << false;
+        QTest::newRow("only-sibling-tagged") << true << QString("sibling-tag") << false;
+        QTest::newRow("only-new-window-tagged") << true << QString("new-tag") << false;
         QTest::newRow("minimized-sibling") << true << QString("minimized") << true;
         QTest::newRow("resource-class-fallback") << true << QString("fallback") << true;
         QTest::newRow("other-application") << true << QString("different") << false;
@@ -282,7 +287,10 @@ private slots:
         setup(other, otherKind == "different" ? app + ".Other" : app);
         window.setProperty("desktops", originalDesktops);
         other.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&savedDesktop}));
-        if (otherKind == "tagged") other.setProperty("tag", "different-role");
+        if (otherKind == "same-tag" || otherKind == "different-tags" || otherKind == "new-tag")
+            window.setProperty("tag", "main");
+        if (otherKind == "same-tag") other.setProperty("tag", "main");
+        if (otherKind == "different-tags" || otherKind == "sibling-tag") other.setProperty("tag", "preferences");
         if (otherKind == "minimized") other.setProperty("minimized", true);
         if (otherKind == "deleted") other.setProperty("deleted", true);
         if (otherKind == "dialog") other.setProperty("normalWindow", false);
@@ -326,6 +334,7 @@ private slots:
         QTest::addColumn<bool>("userMoved");
         QTest::addColumn<bool>("restores");
         QTest::newRow("still-additional") << QString("none") << false << false;
+        QTest::newRow("late-tag") << QString("tag") << false << true;
         QTest::newRow("identity-changed") << QString("identity") << false << true;
         QTest::newRow("policy-disabled") << QString("policy") << false << true;
         QTest::newRow("sibling-closed") << QString("closed") << false << true;
@@ -350,9 +359,9 @@ private slots:
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true, false, true);
         if (userMoved) window.startInteraction();
-        if (change == "identity") {
-            const QString finalApp = app + ".Final";
-            window.setProperty("desktopFileName", finalApp);
+        if (change == "identity" || change == "tag") {
+            if (change == "tag") window.setProperty("tag", "preferences");
+            else window.setProperty("desktopFileName", QString(app + ".Final"));
             QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, currentScope()));
         }
         if (change == "policy") Material::configureWindowState(&decoration, true, true, true, false, false);
@@ -361,6 +370,30 @@ private slots:
         window.map();
         QCOMPARE(immediateRequests.size() - count, restores ? 1 : 0);
         if (restores) QCOMPARE(immediateRequests.last().value("position"), saved.value("position"));
+    }
+    void lateTagWithoutSavedStateAllowsSavingOnClose() {
+        const QString app = "org.example.StateTest.LateTag." + QUuid::createUuid().toString();
+        KWin::WaylandWindow window, other;
+        setup(window, app);
+        setup(other, app);
+        other.setProperty("tag", "main");
+        defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&other}));
+        const auto scope = currentScope();
+        const auto untagged = Material::windowStateKey(&window);
+        auto saved = Material::captureWindowState(&window);
+        saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
+        QVERIFY(Material::writeWindowState(untagged, saved, scope));
+
+        MaterialTest::Bridge bridge;
+        StateDecoration decoration(&window, &bridge);
+        Material::configureWindowState(&decoration, true, true, true, false, true);
+        window.setProperty("tag", "preferences");
+        const auto tagged = Material::windowStateKey(&window);
+        window.map();
+        const auto position = Material::captureWindowState(&window).value("position").toMap();
+        window.close();
+        QCOMPARE(Material::readWindowState(tagged, scope).value("position").toMap(), position);
+        QCOMPARE(Material::readWindowState(untagged, scope).value("position").toMap(), saved.value("position").toMap());
     }
     void additionalWindowWaitsForWorkspace_data() {
         QTest::addColumn<bool>("sibling");
@@ -1447,18 +1480,21 @@ private slots:
     }
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
-        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-sibling-closed"})
+        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
+                                     "kwin-placement-retry-scope-change", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
         QFETCH(QString, scenario);
-        QObject workspace;
+        QObject output, workspace;
         if (scenario.startsWith("kwin-placement")) workspace.setProperty("screens", defaultWorkspace.property("screens"));
         QScopedValueRollback restoreWorkspace(testWorkspace, &workspace);
         KWin::WaylandWindow source, target;
         const auto app = "org.example.StateTest.Sibling." + QUuid::createUuid().toString();
+        const bool lateTag = scenario == "kwin-placement-retry-late-tag";
         setup(source, app);
         setup(target, app);
+        if (lateTag) source.setProperty("tag", "main");
         source.setProperty("resizeable", true);
         target.setProperty("resizeable", scenario != "fixed-target");
         workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{}));
@@ -1506,17 +1542,44 @@ private slots:
             auto saved = Material::captureWindowState(&target);
             saved.insert("position", QVariantMap{{"x", 999}, {"y", 500}});
             saved.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 4}});
-            QVERIFY(Material::writeWindowState(Material::windowStateKey(&target), saved, currentScope()));
+            QVERIFY(Material::writeWindowState(Material::windowStateKey(&source), saved, currentScope()));
         }
-        immediateAvailable = !delayedScript;
+        QScopedValueRollback availability(immediateAvailable, !delayedScript);
         const auto count = immediateRequests.size();
         Material::configureWindowState(&targetDecoration, true, true, true, false, keepPlacement);
+        if (lateTag) target.setProperty("tag", "main");
         auto stacking = workspace.property("stackingOrder").toList();
         stacking.append(QVariant::fromValue<QObject *>(&target));
         workspace.setProperty("stackingOrder", stacking);
         target.map();
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
+            if (scenario == "kwin-placement-retry-scope-change") {
+                const auto before = currentScope();
+                output.setProperty("name", "replacement");
+                output.setProperty("geometry", QRect(0, 0, 1920, 1080));
+                workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
+                const auto after = Material::windowConfigurationScope(&workspace);
+                QVERIFY(before != after);
+                const auto key = Material::windowStateKey(&target);
+                auto state = Material::captureWindowState(&target);
+                state.insert("position", QVariantMap{{"x", 400}, {"y", 300}});
+                QVERIFY(Material::writeWindowState(key, state, after));
+                const auto saved = Material::readWindowState(key, after);
+                QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
+                QCOMPARE(currentScope(), after);
+                const auto calls = immediateCalls;
+                QTRY_VERIFY(immediateCalls > calls);
+                target.close();
+                QCOMPARE(Material::readWindowState(key, after), saved);
+                return;
+            }
+            if (lateTag || scenario == "kwin-placement-retry-target-closed") {
+                target.close();
+                const auto saved = Material::readWindowState(Material::windowStateKey(&target), currentScope());
+                QCOMPARE(saved.value("position").toMap(), (QVariantMap{{"x", 100}, {"y", 100}}));
+                return;
+            }
             if (scenario == "kwin-placement-retry-sibling-closed") {
                 source.close();
                 source.setProperty("deleted", true);

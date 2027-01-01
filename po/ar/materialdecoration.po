@@ -719,15 +719,13 @@ msgstr "ترك مواضع النوافذ الإضافية للتطبيق نفس�
 
 #: src/kcm/config.ui
 msgid ""
-"When another normal window of the same application is already\n"
-"open, leave position, screen, virtual desktop and tiling to KWin.\n"
-"The first window still uses saved restoration.\n"
+"KWin places additional windows of the same application with the same Wayland tag.\n"
+"The first window for each tag and the first untagged window restore their saved state.\n"
 "When disabled, apply the restoration settings to\n"
 "additional windows too, cascading overlapping windows."
 msgstr ""
-"عند وجود نافذة عادية أخرى للتطبيق نفسه، يترك\n"
-"الموضع والشاشة وسطح المكتب الافتراضي والتجانب لـ KWin.\n"
-"تستعيد النافذة الأولى حالتها المحفوظة.\n"
+"يتولى KWin وضع النوافذ الإضافية للتطبيق نفسه التي تحمل وسم Wayland نفسه.\n"
+"تستعيد أول نافذة لكل وسم وأول نافذة بلا وسم حالتها المحفوظة.\n"
 "عند التعطيل، يطبّق إعدادات الاستعادة على النوافذ الإضافية\n"
 "أيضًا، ويزيح النوافذ المتداخلة على نحو متدرّج."
 
@@ -1012,3 +1010,31 @@ msgstr "استعد التثبيت المحفوظ على الحواف أو الت
 #: src/kcm/config.ui
 msgid "Window management is disabled while Remember Window Positions is enabled in KWin Scripts."
 msgstr "تُعطَّل إدارة النوافذ أثناء تفعيل Remember Window Positions في سكربتات KWin."
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Optional"
+msgstr "اختياري"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Window tag or role:"
+msgstr "وسم النافذة أو دورها:"
+
+#: src/kcm/ExceptionDialog.cc
+msgid "Enter the Wayland tag or the X11/XWayland window role. This field always requires an exact, case-sensitive match. Leave it empty to match any window of the class."
+msgstr "أدخل وسم Wayland أو دور النافذة في X11/XWayland. يتطلب هذا الحقل تطابقًا تامًا مع مراعاة حالة الأحرف. اتركه فارغًا لمطابقة أي نافذة من هذه الفئة."
+
+#: src/kcm/ExceptionModel.cc
+msgid "%1 (Class, tag or role: %2)"
+msgstr "%1 (الفئة، الوسم أو الدور: %2)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Also match tag or role: %1"
+msgstr "طابق أيضًا الوسم أو الدور: %1"
+
+#: src/kcm/DetectDialog.cc
+msgid "Material could not check the window tag. You can enter it manually."
+msgstr "تعذّر على Material التحقق من وسم النافذة. يمكنك إدخاله يدويًا."
+
+#: src/kcm/DetectDialog.cc
+msgid "Material is not decorating this window. The rule only applies when Material decorates it."
+msgstr "لا يزيّن Material هذه النافذة حاليًا. لا تنطبق القاعدة إلا عندما يزيّنها Material."
