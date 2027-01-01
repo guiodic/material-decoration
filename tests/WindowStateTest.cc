@@ -967,6 +967,22 @@ private slots:
         QVERIFY(!Material::writeWindowState(key, {{"version", 3}, {"position", QVariantMap{{"x", 1}}}}, currentScope()));
         QCOMPARE(Material::readWindowState(key, currentScope()), saved);
     }
+    void persistsOnlyExplicitAllDesktops() {
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.AllDesktops");
+        const auto key = Material::windowStateKey(&window);
+        const auto scope = currentScope();
+        const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+        const auto group = KConfigGroup(config, key).group("Configurations").group(scope);
+        for (bool all : {true, false}) {
+            window.setProperty("onAllDesktops", all);
+            QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
+            const auto json = QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object();
+            QCOMPARE(json.contains("onAllDesktops"), all);
+            if (all) QCOMPARE(json.value("onAllDesktops"), QJsonValue(true));
+            QCOMPARE(Material::readWindowState(key, scope).value("onAllDesktops"), QVariant(all));
+        }
+    }
     void rejectsUnsupportedStateVersions() {
         const QString key = "unsupported-" + QUuid::createUuid().toString();
         KWin::WaylandWindow window;

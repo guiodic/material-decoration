@@ -271,10 +271,11 @@ QVariantMap captureWindowState(const QObject *window)
 
 static bool storeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync, bool updateLast)
 {
-    const auto saved = positionState(state);
+    auto saved = positionState(state);
     if (key.isEmpty() || scope.isEmpty() || saved.isEmpty()) return false;
     const auto config = stateConfig();
     auto group = KConfigGroup(config, key).group(QStringLiteral("Configurations")).group(scope);
+    if (!saved.value("onAllDesktops").toBool()) saved.remove("onAllDesktops");
     const auto json = QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact);
     group.writeEntry("State", json);
     // Keep an independent copy. A later manual move can rewrite the exact layout.
