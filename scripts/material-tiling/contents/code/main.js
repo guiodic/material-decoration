@@ -273,10 +273,16 @@ var materialTiling;
         return position;
     }
 
+    function matchesSavedScreen(screen, state) {
+        const origin = state.outputOrigin;
+        if (state.version === 3) return screen.name === state.outputName;
+        return !!origin && screen.geometry.x === origin.x && screen.geometry.y === origin.y;
+    }
+
     function restorationOutput(target, state) {
         const screens = workspace.screens;
         const saved = state.rememberScreen !== false &&
-            screens.find(function (screen) { return screen.name === state.outputName; });
+            screens.find(function (screen) { return matchesSavedScreen(screen, state); });
         return saved || target.output || screens[0];
     }
 
@@ -297,7 +303,7 @@ var materialTiling;
     function restoreState(target, state, placement) {
         if (!target.normalWindow || target.transient || target.deleted) throw new Error("Target window cannot be restored");
         const position = state && state.position;
-        if (!state || state.version !== 3 || !position ||
+        if (!state || ![3, 4].includes(state.version) || !position ||
             ![position.x, position.y].every(function (n) { return typeof n === "number" && Number.isFinite(n); })) throw new Error("Invalid saved position");
         if (!state.desktopIds) throw new Error("Invalid saved state");
         const inherited = state.inheritedTileSize;
@@ -377,7 +383,7 @@ var materialTiling;
     }
 
     materialPrepareWindowState = function (target, state) {
-        if (!target.normalWindow || target.transient || target.deleted || state.version !== 3 || !state.desktopIds) return false;
+        if (!target.normalWindow || target.transient || target.deleted || ![3, 4].includes(state.version) || !state.desktopIds) return false;
         if (state.rememberDesktop !== true) return true;
         const output = restorationOutput(target, state);
         const current = output && typeof workspace.currentDesktopForScreen === "function" ? workspace.currentDesktopForScreen(output) : workspace.currentDesktop;
@@ -437,7 +443,7 @@ var materialTiling;
 
     function matchesWindowState(target, state) {
         const saved = state.tile, output = target.output;
-        if (!saved || !["quick", "custom"].includes(saved.kind) || !output || output.name !== state.outputName ||
+        if (!saved || !["quick", "custom"].includes(saved.kind) || !output || !matchesSavedScreen(output, state) ||
             target.onAllDesktops !== state.onAllDesktops) return false;
         const ids = Array.from(target.desktops, function (desktop) { return desktop.id; }).sort();
         if (ids.join() !== Array.from(state.desktopIds).sort().join()) return false;

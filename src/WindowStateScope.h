@@ -18,7 +18,12 @@ class WindowStateScope : public QObject
 public:
     static WindowStateScope *self();
     QString current();
-    QString legacyFor(const QString &scope);
+    QString legacyFor(const QString &scope, bool physical = true);
+    QString desktopScope() const { return m_desktopScope; }
+    int screenCount() const { return m_origins.size(); }
+    QVariantMap primaryOrigin() const { return m_primaryOrigin; }
+    QVariantMap origin(const QString &name) const { return m_origins.value(name).toMap(); }
+    QString outputAt(const QVariantMap &origin) const { return m_origins.key(origin); }
     void retain();
     void release();
 
@@ -27,6 +32,7 @@ signals:
     void snapshotRequested(const QString &scope, const QVariantMap &outputOrigins);
 
 private slots:
+    void orderChanged();
     void changing();
     void changed();
 
@@ -39,6 +45,9 @@ private:
     QSet<QObject *> m_watched;
     QString m_scope;
     QString m_legacyScope;
+    QString m_connectorScope;
+    QString m_desktopScope;
+    QVariantMap m_primaryOrigin;
     QVariantMap m_legacyContext;
     QVariantMap m_origins;
     bool m_changing = false;

@@ -231,7 +231,7 @@ for (const change of [
     assert.equal(f.target.tile, null);
 }
 function savedState(extra = {}) {
-    return {version: 3, position: {x: 100, y: 80}, desktopIds: ['desktop-1'],
+    return {version: 4, outputOrigin: extra.outputPosition || {x: 0, y: 0}, position: {x: 100, y: 80}, desktopIds: ['desktop-1'],
         rememberScreen: true, rememberDesktop: true, restoreWindowTiling: true, resizeOtherTiledWindows: true,
         onAllDesktops: false, outputName: 'Virtual-1',
         outputPosition: {x: 0, y: 0}, ...extra};
@@ -305,7 +305,10 @@ for (const extra of [{}, {desktopIds: ['removed']}, {onAllDesktops: true}]) {
     assert.deepEqual({...f.target.frameGeometry}, {x: 100, y: 80, width: 640, height: 480});
     assert.equal(f.workspace.activeWindow, f.target);
     assert.equal(f.calls.length, 0);
-    assert.throws(() => f.restoreImmediately(savedState({version: 4})), /Invalid saved position/);
+    assert.equal(f.restoreImmediately(savedState({position: {x: 1440, y: 80},
+        outputPosition: {x: 1280, y: 0}, outputOrigin: {x: 0, y: 0}})), true);
+    assert.equal(f.target.frameGeometry.x, 160, 'translate the offset onto the remaining primary');
+    assert.throws(() => f.restoreImmediately(savedState({version: 5})), /Invalid saved position/);
 }
 {
     const f = fixture();
@@ -337,18 +340,18 @@ for (const extra of [{}, {desktopIds: ['removed']}, {onAllDesktops: true}]) {
     const f = fixture();
     const movedOutput = {name: 'Virtual-1', geometry: {x: 1920, y: 50, width: 800, height: 600}};
     f.workspace.screens = [movedOutput];
-    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState()}).success);
+    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState({outputOrigin: movedOutput.geometry})}).success);
     assert.equal(f.workspace.lastClientAreaOutput, movedOutput);
     assert.deepEqual({...f.target.frameGeometry}, {x: 2020, y: 130, width: 640, height: 480});
     const tinyOutput = {name: 'Virtual-1', geometry: {x: 1920, y: 50, width: 400, height: 300}};
     f.workspace.screens = [tinyOutput];
-    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState()}).success);
+    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState({outputOrigin: tinyOutput.geometry})}).success);
     assert.deepEqual({...f.target.frameGeometry}, {x: 1920, y: 50, width: 640, height: 480}, 'a smaller output must not shrink the app');
 }
 {
     const f = fixture();
     f.target.resizeable = false;
-    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState({desktopIds: ['removed'], outputName: 'removed'})}).success);
+    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState({desktopIds: ['removed'], outputOrigin: {x: -1280, y: 0}})}).success);
     assert.deepEqual({...f.target.frameGeometry}, {x: 100, y: 80, width: 640, height: 480});
     assert.equal(f.target.desktops[0], f.workspace.currentDesktop);
     assert.equal(f.workspace.lastClientAreaOutput, f.output);
@@ -363,7 +366,7 @@ for (const mode of ['maximized', 'fullscreen', 'tiled']) {
     const tile = f.target.tile;
     const destination = {name: 'Virtual-2', geometry: {x: 1280, y: 0, width: 1280, height: 800}};
     f.workspace.screens.push(destination);
-    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState({outputName: 'Virtual-2', onAllDesktops: true})}).success);
+    assert.ok(f.send(0, 'target', 'restoreState', {state: savedState({outputOrigin: {x: 1280, y: 0}, onAllDesktops: true})}).success);
     assert.deepEqual({...f.target.frameGeometry}, original);
     assert.equal(f.target.output, destination);
     assert.equal(f.target.onAllDesktops, true);
@@ -489,7 +492,7 @@ for (const kind of ['quick', 'custom']) {
         const original = f.target.tile = {unmanage() { throw new Error('must not untile'); }};
         const destination = {name: 'Virtual-2', geometry: {x: 1280, y: 0, width: 1280, height: 800}};
         f.workspace.screens.push(destination);
-        state.outputName = destination.name;
+        state.outputOrigin = destination.geometry;
         assert.equal(f.restoreImmediately(state), false);
         assert.equal(f.target.output, destination, 'a partial output move does not mean full restoration succeeded');
         assert.equal(f.target.tile, original);
@@ -514,7 +517,7 @@ for (const rememberScreen of [false, true]) {
             return this.frameGeometry.x >= 1280 ? savedOutput : f.output;
         }});
         const state = savedState({rememberScreen, rememberDesktop, desktopIds: [second.id],
-            outputName: savedOutput.name, outputPosition: {x: 1280, y: 0},
+            outputName: f.output.name, outputPosition: {x: 1280, y: 0},
             position: {x: 1380, y: 80}});
         assert.equal(f.prepareImmediately(state), true);
         assert.equal(f.target.desktops[0], rememberDesktop ? second : first);
@@ -588,7 +591,7 @@ for (const rememberDesktop of [false, true]) {
         assert.equal(outputDesktop, second);
         events.push('activate');
     }});
-    assert.equal(f.restoreImmediately(savedState({outputName: output.name, desktopIds: [second.id]})), true);
+    assert.equal(f.restoreImmediately(savedState({outputOrigin: output.geometry, desktopIds: [second.id]})), true);
     assert.deepEqual(events, ['switch', 'activate']);
     assert.equal(f.workspace.currentDesktop, first, 'use the per-screen API when available');
 }
@@ -886,7 +889,7 @@ for (const sticky of [false, true]) {
         if (!window.desktops.some(d => d.id === current.id)) window.desktops.push(current);
         assert.equal(window.output, destination, 'activation must see the new output');
     }});
-    assert.equal(f.restoreImmediately(savedState({outputName: destination.name, desktopIds: [second.id],
+    assert.equal(f.restoreImmediately(savedState({outputOrigin: destination.geometry, desktopIds: [second.id],
         inheritedTileSize: {tileSize: {width: 640, height: 480}, normalSize: {width: 900, height: 600}}})), true);
     assert.deepEqual(Array.from(f.target.desktops), [second]);
     assert.equal(pending.width, 900);
@@ -1110,7 +1113,7 @@ for (const mismatch of [null, 'rounding', 'outside-tolerance', 'size', 'position
     if (mismatch === 'size') f.target.frameGeometry.width = 640;
     if (mismatch === 'position') f.target.frameGeometry.x = 50;
     if (mismatch === 'edges') state.tile.edges = 4;
-    if (mismatch === 'output') state.outputName = 'other-screen';
+    if (mismatch === 'output') state.outputOrigin = {x: 9999, y: 0};
     if (mismatch === 'desktop') state.desktopIds = ['other-desktop'];
     if (mismatch === 'sticky') state.onAllDesktops = true;
     if (mismatch === 'no-region' || mismatch === 'standard') delete state.tile.region;
