@@ -140,7 +140,9 @@ independently.
   the old configuration's placement. An interactive move or resize afterwards
   also updates the preceding configuration at closure or the next configuration
   change, provided the destination screen existed there. Reconnecting the
-  original layout then uses that deliberate placement. Automatic geometry
+  original layout then uses that deliberate placement. If the destination was
+  secondary in that layout, Material clears its old desktop configuration’s
+  `LastPrimary` reference only if it still points to that layout. Automatic geometry
   changes and activation alone do not count as user intervention.
 - **Shared identity and failures:** normally, the last closed window supplies
   the shared state. A failed restoration protects pre-existing data, including

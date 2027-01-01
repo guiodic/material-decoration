@@ -261,7 +261,8 @@ QVariantMap captureWindowState(const QObject *window)
     return state;
 }
 
-static bool storeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync, bool updateLast)
+static bool storeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync, bool updateLast,
+                             const QString &invalidateDesktopScope = {})
 {
     const auto saved = positionState(state);
     if (key.isEmpty() || scope.isEmpty() || saved.isEmpty()) return false;
@@ -277,6 +278,11 @@ static bool storeWindowState(const QString &key, const QVariantMap &state, const
         } else {
             last.deleteGroup();
         }
+    }
+    if (!invalidateDesktopScope.isEmpty()) {
+        // A newer primary placement may already have replaced this reference.
+        auto last = KConfigGroup(config, key).group("LastPrimary").group(invalidateDesktopScope);
+        if (last.readEntry("Scope", QString()) == scope) last.deleteGroup();
     }
     return !sync || syncConfig(config);
 }
@@ -403,6 +409,8 @@ public:
             }
             saveState(oldScope, state, false);
             m_previousScope = oldScope;
+            m_previousDesktopScope = WindowStateScope::self()->desktopScope();
+            m_previousPrimary = WindowStateScope::self()->primaryName();
             m_previousOutputs = origins;
             m_adjustedWindowKey.clear();
         });
@@ -752,16 +760,19 @@ private:
     }
     void saveUserPlacementInPreviousScope(const QVariantMap &state, bool sync = true)
     {
+        if (SettingsProvider::self()->rememberWindowPositionsEnabled()) return;
+        const auto output = state.value("outputName").toString();
         if (m_adjustedWindowKey.isEmpty() || m_previousScope.isEmpty() || m_adjustedWindowKey != windowStateKey(m_window)
-            || !m_previousOutputs.contains(state.value("outputName").toString())) return;
+            || !m_previousOutputs.contains(output)) return;
         // This deliberate placement also authorizes the preceding configuration;
         // unrelated configurations remain protected.
         m_saveAllowed.insert({windowStateKey(m_window), m_previousScope}, true);
         // Keep the current output origin: restoration translates this position
         // if the surviving screen returns to a different place in the old layout.
         auto previous = state;
-        previous.insert("outputOrigin", m_previousOutputs.value(state.value("outputName").toString()));
-        saveState(m_previousScope, previous, sync);
+        previous.insert("outputOrigin", m_previousOutputs.value(output));
+        storeWindowState(m_adjustedWindowKey, previous, m_previousScope, sync, false,
+                         output == m_previousPrimary ? QString() : m_previousDesktopScope);
     }
     QVariantMap siblingNormalSize() const
     {
@@ -833,6 +844,8 @@ private:
     SaveKey m_initialPlacement;
     QHash<SaveKey, bool> m_saveAllowed;
     QString m_previousScope;
+    QString m_previousDesktopScope;
+    QString m_previousPrimary;
     QVariantMap m_previousOutputs;
     QString m_adjustedWindowKey;
     bool m_restoreCancelled = false;

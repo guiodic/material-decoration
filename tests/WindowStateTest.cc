@@ -2583,7 +2583,7 @@ private slots:
         QTest::addColumn<QString>("action");
         QTest::addColumn<bool>("anotherChange");
         QTest::addColumn<bool>("failedInitialRestore");
-        for (const auto &action : {"untouched", "application", "no-step", "move", "resize", "both", "before-removal"}) {
+        for (const auto &action : {"untouched", "application", "no-step", "move", "move-with-grid-change", "resize", "both", "before-removal"}) {
             for (bool anotherChange : {false, true}) {
                 for (bool failed : {false, true}) {
                     const QByteArray name = QByteArray(action) + (anotherChange ? "-then-topology" : "-then-close")
@@ -2607,6 +2607,7 @@ private slots:
         b.setProperty("name", "B"); b.setProperty("geometry", QRect(0, 0, 1920, 1080));
         desktop.setProperty("id", "desktop");
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
+        workspace.setProperty("screenOrder", QVariant::fromValue(QList<QObject *>{&b, &a}));
         workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
         workspace.setProperty("desktopGridWidth", 1);
         workspace.setProperty("desktopGridHeight", 1);
@@ -2629,7 +2630,10 @@ private slots:
             window.finishInteraction();
         }
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
+        const auto oldDesktops = Material::WindowStateScope::self()->desktopScope();
+        const bool gridChanged = action == "move-with-grid-change";
         workspace.removeOutput(&b);
+        if (gridChanged) workspace.setProperty("desktopGridWidth", 3);
         const auto onB = Material::readWindowState(key, ab);
         QCOMPARE(onB.value("outputName").toString(), "B");
         a.setProperty("geometry", QRect(0, 0, 1920, 1080));
@@ -2638,11 +2642,11 @@ private slots:
         workspace.finish();
         const auto onlyA = currentScope();
         QVERIFY(ab != onlyA);
-        const bool manual = action == "move" || action == "resize" || action == "both";
+        const bool manual = action == "move" || gridChanged || action == "resize" || action == "both";
         if (manual || action == "no-step") window.startInteraction();
         if (manual || action == "application") {
             const bool move = action != "resize";
-            const bool resize = action != "move";
+            const bool resize = action != "move" && !gridChanged;
             window.setProperty("frameGeometry", QRectF(move ? 315 : 110, move ? 210 : 90,
                 resize ? 900 : 640, resize ? 650 : 480));
             Q_EMIT window.frameGeometryChanged();
@@ -2662,6 +2666,12 @@ private slots:
             QCOMPARE(saved.value("outputName").toString(), "A");
             QCOMPARE(saved.value("position").toMap().value("x").toInt(), action == "resize" ? 110 : 315);
             QCOMPARE(saved.value("outputPosition").toMap().value("x").toInt(), 0);
+            if (!anotherChange && !failedInitialRestore) {
+                const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+                const auto last = KConfigGroup(config, key).group("LastPrimary");
+                QCOMPARE(last.group(oldDesktops).readEntry("Scope", QString()), gridChanged ? QString() : onlyA);
+                QCOMPARE(last.group(Material::WindowStateScope::self()->desktopScope()).readEntry("Scope", QString()), onlyA);
+            }
             QVERIFY(!saved.contains("normalSize"));
             QVERIFY(!saved.contains("size"));
         } else QCOMPARE(saved, onB);
