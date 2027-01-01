@@ -17,6 +17,55 @@ class MenuTextRendererTest : public QObject
     }
 
 private Q_SLOTS:
+    void glyphOverhang()
+    {
+        QFont font(QStringLiteral("DejaVu Sans"));
+        font.setPixelSize(22);
+        font.setItalic(true);
+        if (!hasSubpixelMask(font)) {
+            QSKIP("Subpixel masks unavailable");
+        }
+
+        using Renderer = Material::SubpixelTextRenderer;
+        Renderer renderer(Renderer::Role::Caption);
+        QImage target(180, 48, QImage::Format_ARGB32_Premultiplied);
+        target.fill(Qt::white);
+        const auto blank = target.copy();
+        const QRect rect(30, 0, 120, 48);
+        const auto paint = [&](QRect box, bool clip, Qt::Alignment alignment = Qt::AlignLeft) {
+            target.fill(Qt::white);
+            QPainter painter(&target);
+            painter.setFont(font);
+            if (clip) {
+                painter.setClipRect(box);
+            }
+            const auto text = alignment == Qt::AlignLeft ? QStringLiteral("jazz") : QStringLiteral("off");
+            return renderer.draw(painter, box, text, alignment);
+        };
+        QVERIFY(paint(rect, false));
+        const auto full = target.copy();
+        const QRect margin(0, 0, rect.left(), target.height());
+        QVERIFY(full.copy(margin) != blank.copy(margin));
+
+        QVERIFY(paint(rect, true));
+        QCOMPARE(target.copy(margin), blank.copy(margin));
+        QCOMPARE(target.copy(rect), full.copy(rect));
+
+        const QRect narrow(30, 0, 16, 48);
+        QVERIFY(paint(narrow, false));
+        QCOMPARE(target.copy(margin), blank.copy(margin));
+        QCOMPARE(target.copy(narrow), full.copy(narrow));
+        const QRect right(46, 0, 134, 48);
+        QCOMPARE(target.copy(right), blank.copy(right));
+
+        font.setPixelSize(14);
+        const QRect trailing(150, 0, 30, 48);
+        QVERIFY(paint(rect, false, Qt::AlignRight));
+        QVERIFY(target.copy(trailing) != blank.copy(trailing));
+        QVERIFY(paint(rect, true, Qt::AlignRight));
+        QCOMPARE(target.copy(trailing), blank.copy(trailing));
+    }
+
     void spaceWithNonEmptyBounds()
     {
         QFont font(QStringLiteral("Adwaita Sans"));

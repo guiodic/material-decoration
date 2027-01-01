@@ -81,6 +81,7 @@ void SubpixelTextRenderer::prepare(const QFont &font, const QString &label, qrea
     }
 
     m_width = line.naturalTextWidth();
+    m_logicalSize = QSizeF(line.horizontalAdvance(), line.height());
     const QPointF center(m_width / 2, line.height() / 2);
     // Bound the masks retained by each renderer independently of label length.
     qsizetype remainingBytes = maxLabelBytes;
@@ -146,8 +147,7 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
     }
 
     const auto &target = *static_cast<const QImage *>(painter.device());
-    QRect area = transform.mapRect(rect).toRect().intersected(target.rect());
-    if (area.isEmpty()) {
+    if (rect.isEmpty()) {
         return false;
     }
 
@@ -161,7 +161,9 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
     QPointF anchor = rect.center();
     if (!(alignment & Qt::AlignHCenter)) {
         const bool right = alignment.testFlag(Qt::AlignRight) != (m_direction == Qt::RightToLeft);
-        anchor.setX(right ? rect.right() - m_width / 2 : rect.left() + m_width / 2);
+        // Align the advance, leaving any trailing ink beyond the right edge.
+        const qreal left = right ? rect.right() - m_logicalSize.width() : rect.left();
+        anchor.setX(left + m_width / 2);
     }
     const QPointF deviceCenter = transform.map(anchor);
     // A short centered caption can occupy only a fraction of a wide title bar.
@@ -169,7 +171,12 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
     for (const auto &glyph : std::as_const(m_glyphs)) {
         inkBounds |= glyph.mask.rect().translated((deviceCenter + glyph.offset).toPoint());
     }
-    area &= inkBounds;
+    // Like drawText, allow glyph overhang when the logical line fits.
+    // The painter still applies its own clip when drawing the result.
+    QRect area = inkBounds.intersected(target.rect());
+    if (m_logicalSize.width() > rect.width() || m_logicalSize.height() > rect.height()) {
+        area &= transform.mapRect(rect).toRect();
+    }
     if (area.isEmpty()) {
         return false;
     }
@@ -181,7 +188,6 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
         return false;
     }
     result.fill(Qt::transparent);
-    const QPointF center = deviceCenter - area.topLeft();
     // QRgb matches the native word layout of these formats only.
     const auto format = target.format();
     const bool direct = format == QImage::Format_ARGB32_Premultiplied || format == QImage::Format_ARGB32
@@ -193,7 +199,7 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
         return (bg * (65025 - weight) + fg * weight + 32512) / 65025;
     };
     for (const auto &glyph : std::as_const(m_glyphs)) {
-        const QPoint pos = (center + glyph.offset).toPoint();
+        const QPoint pos = (deviceCenter + glyph.offset).toPoint() - area.topLeft();
         const QRect ink = glyph.mask.rect().translated(pos).intersected(result.rect());
         for (int y = ink.top(); y <= ink.bottom(); ++y) {
             const auto *background = direct

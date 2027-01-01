@@ -26,6 +26,7 @@ private:
 
     Role m_role;
     qreal m_width = 0;
+    QSizeF m_logicalSize;
     Qt::LayoutDirection m_direction = Qt::LayoutDirectionAuto;
     qreal m_scale = 0;
     QFont m_font;
