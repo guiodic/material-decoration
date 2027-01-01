@@ -19,13 +19,15 @@ does not. Connector names, monitor hardware, explicit scale, desktop names and
 the active desktop are excluded. Scaling can still change logical geometry.
 
 **Select the saved position.** A valid exact v4 entry takes precedence. It requires a numeric position,
-both screen origins and a list of desktop IDs (which may be empty). The script
+the destination screen origin and a list of desktop IDs (which may be empty). The script
 matches the destination by its logical origin (`outputOrigin`). For screens
 sharing an origin, Material also records dimensions and primary status. If the
 destination remains ambiguous, KWin's screen choice takes precedence. The saved
-position is relative to the source origin (`outputPosition`) when translated
-to the destination. These origins can differ after a manual move following
-disconnection. A connector rename does not redirect an exact v4 placement.
+`position` is an offset from the top left of the window’s screen. After a
+manual move following disconnection, the previous layout retains this offset
+with its own destination origin. Only v3 migration needs the old source origin
+(`outputPosition`) to convert absolute coordinates. Neither that field nor the
+connector name is persisted in v4. A connector rename does not redirect an exact v4 placement.
 
 If an exact entry is absent or invalid, Material tries the two v3 hashes for the current
 configuration, first with connector names and scale, then also with manufacturer,
@@ -119,7 +121,7 @@ independently.
   its initial dimensions match a live tiled sibling and the normal size is
   unambiguous. App-requested maximization and fullscreen take precedence;
   maximized, fullscreen and minimized states are not persisted.
-- **Placement:** positions are translated relative to the saved screen origin
+- **Placement:** offsets are added to the selected screen origin
   and constrained to the available work area. Oversized windows keep their size;
   placement may extend outside the work area to keep their center on the selected
   screen rather than transferring them to an adjacent screen. Floating window positions are

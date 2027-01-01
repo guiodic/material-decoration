@@ -231,10 +231,9 @@ for (const change of [
     assert.equal(f.target.tile, null);
 }
 function savedState(extra = {}) {
-    return {version: 4, outputOrigin: extra.outputPosition || {x: 0, y: 0}, position: {x: 100, y: 80}, desktopIds: ['desktop-1'],
+    return {version: 4, outputOrigin: {x: 0, y: 0}, position: {x: 100, y: 80}, desktopIds: ['desktop-1'],
         rememberScreen: true, rememberDesktop: true, restoreWindowTiling: true, resizeOtherTiledWindows: true,
-        onAllDesktops: false, outputName: 'Virtual-1',
-        outputPosition: {x: 0, y: 0}, ...extra};
+        onAllDesktops: false, ...extra};
 }
 function testSignal() {
     const callbacks = new Set();
@@ -305,7 +304,7 @@ for (const extra of [{}, {desktopIds: ['removed']}, {onAllDesktops: true}]) {
     assert.deepEqual({...f.target.frameGeometry}, {x: 100, y: 80, width: 640, height: 480});
     assert.equal(f.workspace.activeWindow, f.target);
     assert.equal(f.calls.length, 0);
-    assert.equal(f.restoreImmediately(savedState({position: {x: 1440, y: 80},
+    assert.equal(f.restoreImmediately(savedState({version: 3, outputName: f.output.name, position: {x: 1440, y: 80},
         outputPosition: {x: 1280, y: 0}, outputOrigin: {x: 0, y: 0}})), true);
     assert.equal(f.target.frameGeometry.x, 160, 'translate the offset onto the remaining primary');
     assert.throws(() => f.restoreImmediately(savedState({version: 5})), /Invalid saved position/);
@@ -536,8 +535,8 @@ for (const rememberScreen of [false, true]) {
             return this.frameGeometry.x >= 1280 ? savedOutput : f.output;
         }});
         const state = savedState({rememberScreen, rememberDesktop, desktopIds: [second.id],
-            outputName: f.output.name, outputPosition: {x: 1280, y: 0},
-            position: {x: 1380, y: 80}});
+            outputOrigin: {x: 1280, y: 0},
+            position: {x: 100, y: 80}});
         assert.equal(f.prepareImmediately(state), true);
         assert.equal(f.target.desktops[0], rememberDesktop ? second : first);
         assert.equal(!!f.target.minimized, rememberDesktop, 'only desktop restoration needs a startup guard');
@@ -1051,8 +1050,7 @@ for (const scene of [
     assert.equal(f.target.output, rememberScreen ? adjacent : f.output);
     const savedOutput = rememberScreen ? f.output : adjacent;
     assert.equal(f.restoreImmediately(savedState({rememberScreen, rememberDesktop: false,
-        outputName: savedOutput.name, outputPosition: {x: savedOutput.geometry.x, y: savedOutput.geometry.y},
-        position: {x: savedOutput.geometry.x + 100, y: savedOutput.geometry.y + 80}})), true);
+        outputOrigin: savedOutput.geometry, position: {x: 100, y: 80}})), true);
     assert.equal(f.target.output, f.output, 'placement must not transfer the frame to an adjacent output');
     assert.deepEqual({...f.target.frameGeometry}, {...scene.expected, ...scene.size}, 'preserve size and correct position only as needed');
 }
@@ -1318,7 +1316,7 @@ for (const scenario of ['matching', 'different-size', 'fullscreen', 'maximized',
     if (scenario === 'fixed') f.target.resizeable = false;
     const original = {...f.target.frameGeometry}, tile = f.target.tile;
     const normalSize = {width: scenario === 'oversized' ? 3500 : 900, height: 600};
-    assert.equal(f.restoreImmediately(savedState({keepKWinPlacement: true, outputName: 'Saved',
+    assert.equal(f.restoreImmediately(savedState({keepKWinPlacement: true,
         desktopIds: [secondDesktop.id], position: {x: 1400, y: 80}, tile: {kind: 'quick', edges: 4},
         inheritedTileSize: {tileSize: {width: 640, height: 800}, normalSize}})), true);
     if (scenario === 'matching' || scenario === 'oversized') {
@@ -1372,7 +1370,7 @@ for (const kind of ['quick', 'custom']) {
                 desktops: [rememberDesktop ? savedDesktop : f.workspace.desktops[0]],
                 frameGeometry: {x, y: 100, width: 900, height: 600}});
             assert.equal(f.restoreImmediately(savedState({restoreWindowTiling: false, rememberScreen, rememberDesktop,
-                outputName: savedOutput.name, outputPosition: {x: 1280, y: 0}, position: {x: 1280, y: 0},
+                outputOrigin: savedOutput.geometry, position: {x: 0, y: 0},
                 desktopIds: [savedDesktop.id], tile: {kind, edges: 2, path: [0],
                     region: {x: 0, y: 0, width: .5, height: 1}, normalSize: {width: 900, height: 600}}})), true);
             assert.deepEqual({...f.target.frameGeometry}, {x, y: 100, width: 900, height: 600});

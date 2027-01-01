@@ -60,6 +60,13 @@ bool validPosition(const QVariantMap &g)
     return true;
 }
 
+QVariantMap relativePosition(const QVariantMap &point, const QVariantMap &origin)
+{
+    if (!validPosition(point) || !validPosition(origin)) return {};
+    return {{"x", point.value("x").toDouble() - origin.value("x").toDouble()},
+            {"y", point.value("y").toDouble() - origin.value("y").toDouble()}};
+}
+
 QVariantMap normalSize(const QVariant &geometry)
 {
     const auto rectangle = windowRectangle(geometry);
@@ -160,18 +167,16 @@ QVariantMap positionState(const QVariantMap &state)
 {
     if (state.value("version").toInt() != 4) return {};
     const auto coordinates = state.value("position").toMap();
-    const auto output = state.value("outputPosition").toMap();
     const auto destination = state.value("outputOrigin").toMap();
     const auto desktops = state.value("desktopIds");
-    if (!validPosition(coordinates) || !validPosition(output) || !validPosition(destination)) return {};
+    if (!validPosition(coordinates) || !validPosition(destination)) return {};
     if (desktops.typeId() != QMetaType::QStringList && desktops.typeId() != QMetaType::QVariantList) return {};
     for (const auto &id : desktops.toList()) {
         if (id.typeId() != QMetaType::QString) return {};
     }
     QVariantMap saved{{"version", 4}, {"position", QVariantMap{{"x", coordinates.value("x")}, {"y", coordinates.value("y")}}},
                       {"desktopIds", desktops}, {"onAllDesktops", state.value("onAllDesktops").toBool()},
-                      {"outputName", state.value("outputName")}, {"outputOrigin", destination},
-                      {"outputPosition", QVariantMap{{"x", output.value("x")}, {"y", output.value("y")}}}};
+                      {"outputOrigin", destination}};
     const auto tile = state.value("tile").toMap();
     const QString kind = tile.value("kind").toString();
     if (kind == QLatin1String("quick")) {
@@ -250,12 +255,12 @@ QVariantMap captureWindowState(const QObject *window)
             if (!id.isEmpty()) desktops.append(id);
         }
     }
-    QVariantMap state{{"version", 4}, {"position", coordinates}, {"desktopIds", desktops},
+    QVariantMap state{{"version", 4}, {"desktopIds", desktops},
                       {"onAllDesktops", window->property("onAllDesktops").toBool()}};
     if (auto *output = window->property("output").value<QObject *>()) {
         state.insert("outputName", output->property("name").toString());
         const auto origin = position(output->property("geometry"));
-        state.insert("outputPosition", origin);
+        state.insert("position", relativePosition(coordinates, origin));
         const auto destination = WindowStateScope::self()->origin(output->property("name").toString());
         state.insert("outputOrigin", destination.contains("width") ? destination : origin);
     }
@@ -277,9 +282,9 @@ static bool storeWindowState(const QString &key, const QVariantMap &state, const
     // An unknown role during reconfiguration is not evidence of a secondary save.
     if (updateLast && scope == tracker->current() && !tracker->desktopScope().isEmpty()
         && !tracker->primaryOrigin().isEmpty()
-        && tracker->origin(saved.value("outputName").toString()) == saved.value("outputOrigin").toMap()) {
+        && tracker->origin(state.value("outputName").toString()) == saved.value("outputOrigin").toMap()) {
         auto last = KConfigGroup(config, key).group("LastPrimary").group(tracker->desktopScope());
-        if (saved.value("outputName").toString() == tracker->primaryName()) {
+        if (state.value("outputName").toString() == tracker->primaryName()) {
             last.writeEntry("State", json);
         } else {
             last.deleteGroup();
@@ -295,7 +300,10 @@ bool writeWindowState(const QString &key, const QVariantMap &state, const QStrin
 
 static QVariantMap readSavedState(const KConfigGroup &group)
 {
-    return positionState(QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object().toVariantMap());
+    const auto state = QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object().toVariantMap();
+    // Never interpret absolute coordinates from development builds as offsets.
+    if (state.contains("outputPosition")) return {};
+    return positionState(state);
 }
 
 QVariantMap readWindowState(const QString &key, const QString &scope)
@@ -325,7 +333,9 @@ QVariantMap readCurrentWindowState(const QString &key, const QString &scope, boo
         state.insert("version", 4);
         // A deliberate move after disconnection may have a different source origin.
         auto origin = tracker->origin(state.value("outputName").toString());
-        if (origin.isEmpty()) origin = state.value("outputPosition").toMap();
+        const auto source = state.value("outputPosition").toMap();
+        if (origin.isEmpty()) origin = source;
+        state.insert("position", relativePosition(state.value("position").toMap(), source));
         state.insert("outputOrigin", origin);
         const auto saved = positionState(state);
         if (saved.isEmpty()) continue;
@@ -344,7 +354,6 @@ QVariantMap readCurrentWindowState(const QString &key, const QString &scope, boo
     auto saved = readSavedState(last);
     if (saved.isEmpty()) return {};
     saved.insert("outputOrigin", primary);
-    saved.insert("outputName", tracker->primaryName());
     return saved;
 }
 
@@ -405,12 +414,13 @@ public:
         connect(scope, &WindowStateScope::snapshotRequested, this, [this](const QString &oldScope, const QVariantMap &origins) {
             if (!m_enabled || !m_restoreStarted || m_window->property("deleted").toBool()) return;
             auto state = stateToSave();
-            saveUserPlacementInPreviousScope(state, false);
             const auto origin = origins.value(state.value("outputName").toString()).toMap();
             if (!origin.isEmpty()) {
-                state.insert("outputPosition", QVariantMap{{"x", origin.value("x")}, {"y", origin.value("y")}});
+                // KWin may already have changed the output geometry.
+                state.insert("position", relativePosition(position(m_window->property("frameGeometry")), origin));
                 state.insert("outputOrigin", origin);
             }
+            saveUserPlacementInPreviousScope(state, false);
             saveState(oldScope, state, false);
             m_previousScope = oldScope;
             m_previousOutputs = origins;
@@ -770,8 +780,7 @@ private:
         // This deliberate placement also authorizes the preceding configuration;
         // unrelated configurations remain protected.
         m_saveAllowed.insert({windowStateKey(m_window), m_previousScope}, true);
-        // Keep the current output origin: restoration translates this position
-        // if the surviving screen returns to a different place in the old layout.
+        // Keep the offset and change only the destination in the old layout.
         auto previous = state;
         previous.insert("outputOrigin", m_previousOutputs.value(output));
         storeWindowState(m_adjustedWindowKey, previous, m_previousScope, sync, false);

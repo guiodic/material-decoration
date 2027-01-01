@@ -364,7 +364,9 @@ var materialTiling;
 
         const area = workspace.clientArea(KWin.PlacementArea, output, target.desktops[0] || workspace.currentDesktop);
         const current = normalSize ? {width: normalSize.width, height: normalSize.height} : original;
-        const before = reopenFloating ? target.output.geometry : state.outputPosition;
+        // v4 already stores offsets. Only absolute frames need a source origin.
+        const source = state.version === 3 ? state.outputPosition : {x: 0, y: 0};
+        const before = reopenFloating ? target.output.geometry : source;
         let x = position.x, y = position.y;
         if (reopenFloating) {
             // Retain KWin's placement center instead of the old tile's corner.
