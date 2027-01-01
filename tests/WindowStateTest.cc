@@ -2355,11 +2355,26 @@ private slots:
     }
     void migratesLegacyConfigurationState_data() {
         QTest::addColumn<bool>("physical");
-        QTest::newRow("release") << true;
-        QTest::newRow("connector") << false;
+        QTest::addColumn<int>("destinationX");
+        QTest::newRow("release") << true << 0;
+        QTest::newRow("connector") << false << 0;
+        QTest::newRow("release-reconnected") << true << 1920;
+        QTest::newRow("connector-reconnected") << false << 1920;
     }
     void migratesLegacyConfigurationState() {
         QFETCH(bool, physical);
+        QFETCH(int, destinationX);
+        ScopeWorkspace workspace;
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QObject a, b;
+        a.setProperty("name", "A");
+        a.setProperty("geometry", QRect(destinationX, 0, 1920, 1080));
+        b.setProperty("name", "B");
+        b.setProperty("geometry", QRect(0, 0, 1920, 1080));
+        QList<QObject *> screens{&a};
+        if (destinationX) screens.prepend(&b);
+        workspace.setProperty("screens", QVariant::fromValue(screens));
+        workspace.setProperty("screenOrder", QVariant::fromValue(screens));
         auto *tracker = Material::WindowStateScope::self();
         tracker->retain();
         const auto release = qScopeGuard([tracker] { tracker->release(); });
@@ -2369,13 +2384,16 @@ private slots:
         QVERIFY(tracker->legacyFor(scope, !physical) != legacy);
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Migration." + QUuid::createUuid().toString());
-        window.setProperty("output", QVariant::fromValue(&defaultOutput));
+        window.setProperty("output", QVariant::fromValue(&a));
         const auto key = Material::windowStateKey(&window);
         const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
         auto groups = KConfigGroup(config, key).group("Configurations");
         auto old = Material::captureWindowState(&window);
         old.insert("version", 3);
         old.remove("outputOrigin");
+        // A manual move while B was disconnected used A's temporary origin.
+        const QVariantMap source{{"x", 0}, {"y", 0}};
+        old.insert("outputPosition", source);
         const auto json = QJsonDocument::fromVariant(old).toJson(QJsonDocument::Compact);
         groups.group(legacy).writeEntry("State", json);
         QVERIFY(MaterialTest::syncConfig(config));
@@ -2384,7 +2402,8 @@ private slots:
         const auto migrated = Material::readCurrentWindowState(key, scope);
         QCOMPARE(migrated.value("position"), old.value("position"));
         QCOMPARE(migrated.value("version").toInt(), 4);
-        QCOMPARE(migrated.value("outputOrigin"), old.value("outputPosition"));
+        QCOMPARE(migrated.value("outputPosition").toMap(), source);
+        QCOMPARE(migrated.value("outputOrigin").toMap(), (QVariantMap{{"x", destinationX}, {"y", 0}}));
         QCOMPARE(Material::readWindowState(key, scope), migrated);
         KConfig disk(config->name(), KConfig::SimpleConfig);
         const auto persisted = KConfigGroup(&disk, key).group("Configurations");
