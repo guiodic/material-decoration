@@ -228,14 +228,6 @@ msgstr "Mostrar el título de la ventana al pasar el ratón"
 msgid "Add..."
 msgstr "Añadir..."
 
-#: src/kcm/DetectDialog.cc:79
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"Clase de ventana capturada: %1\n"
-"Título de ventana capturado: %2"
-
 #: src/kcm/ExceptionModel.cc:52
 msgid "Class"
 msgstr "Clase"
@@ -243,6 +235,14 @@ msgstr "Clase"
 #: src/kcm/DetectDialog.cc:41
 msgid "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "Haga clic en «Detectar» y luego en la ventana de destino para capturar sus propiedades."
+
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "Retardo de detección (segundos)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "La selección de la ventana comenzará en %1 s…"
 
 #: src/kcm/DetectDialog.cc:45
 msgid "Detect"
@@ -348,6 +348,7 @@ msgstr "Título"
 msgid "Warning"
 msgstr "Advertencia"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:59
 msgid "Window Class"
 msgstr "Clase de ventana"
@@ -368,6 +369,7 @@ msgstr "Opciones de la ventana"
 msgid "Window Property / Pattern:"
 msgstr "Propiedad / Patrón de ventana:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:59
 msgid "Window Title"
 msgstr "Título de la ventana"

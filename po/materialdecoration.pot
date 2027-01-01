@@ -133,6 +133,14 @@ msgid ""
 "Click 'Detect' and then click on the target window to capture its properties."
 msgstr ""
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr ""
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr ""
+
 #: src/kcm/DetectDialog.cc:46
 #, kde-format
 msgid "Detect"
@@ -146,13 +154,6 @@ msgstr ""
 #: src/kcm/DetectDialog.cc:80 src/kcm/DetectDialog.cc:81
 #, kde-format
 msgid "(unavailable)"
-msgstr ""
-
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
 msgstr ""
 
 #: src/kcm/DetectDialog.cc
@@ -184,11 +185,13 @@ msgstr ""
 msgid "Window Property / Pattern:"
 msgstr ""
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr ""
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

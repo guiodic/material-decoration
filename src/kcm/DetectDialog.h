@@ -24,6 +24,8 @@
 class QCheckBox;
 class QLabel;
 class QPushButton;
+class QSpinBox;
+class QTimer;
 
 namespace Material
 {
@@ -44,13 +46,22 @@ private slots:
     void detectWindow();
 
 private:
+    void advanceCountdown();
+    void queryWindowInfo();
+    void setDetecting(bool active);
     void finishUnavailableLookup();
     void finishDetection(const QString &notice = QString());
     QPushButton *m_okButton = nullptr;
     QCheckBox *m_useTagOrRole = nullptr;
     QString m_tagOrRole;
     bool m_tagLookupFailed = false;
+    QWidget *m_results = nullptr;
+    QLabel *m_classValue = nullptr;
+    QLabel *m_titleValue = nullptr;
     QLabel *m_statusLabel = nullptr;
+    QSpinBox *m_delay = nullptr;
+    QTimer *m_countdown = nullptr;
+    int m_remaining = 0;
     QPushButton *m_detectButton = nullptr;
 
     QString m_windowClass;

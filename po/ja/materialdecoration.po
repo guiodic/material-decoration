@@ -132,6 +132,14 @@ msgid ""
 "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "「検出」をクリックし、次に対象のウィンドウをクリックしてプロパティを取得します。"
 
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "検出の遅延（秒）"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "%1 秒後にウィンドウの選択を開始します…"
+
 #: src/kcm/DetectDialog.cc:46
 #, kde-format
 msgid "Detect"
@@ -146,15 +154,6 @@ msgstr "KWin にウィンドウ情報を問い合わせ中..."
 #, kde-format
 msgid "(unavailable)"
 msgstr "(利用不可)"
-
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"検出したウィンドウクラス: %1\n"
-"検出したウィンドウタイトル: %2"
 
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
@@ -185,11 +184,13 @@ msgstr "ウィンドウのプロパティを検出..."
 msgid "Window Property / Pattern:"
 msgstr "ウィンドウのプロパティ / パターン:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "ウィンドウクラス"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

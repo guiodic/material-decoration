@@ -228,14 +228,6 @@ msgstr "Afficher le titre de la fenêtre au survol de la souris"
 msgid "Add..."
 msgstr "Ajouter..."
 
-#: src/kcm/DetectDialog.cc:79
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"Classe de fenêtre capturée : %1\n"
-"Titre de fenêtre capturé : %2"
-
 #: src/kcm/ExceptionModel.cc:52
 msgid "Class"
 msgstr "Classe"
@@ -243,6 +235,14 @@ msgstr "Classe"
 #: src/kcm/DetectDialog.cc:41
 msgid "Click 'Detect' and then click on the target window to capture its properties."
 msgstr "Cliquez sur « Détecter », puis sur la fenêtre cible pour capturer ses propriétés."
+
+#: src/kcm/DetectDialog.cc
+msgid "Detection delay (seconds)"
+msgstr "Délai de détection (secondes)"
+
+#: src/kcm/DetectDialog.cc
+msgid "Window selection starts in %1 s…"
+msgstr "La sélection de la fenêtre commencera dans %1 s…"
 
 #: src/kcm/DetectDialog.cc:45
 msgid "Detect"
@@ -348,6 +348,7 @@ msgstr "Titre"
 msgid "Warning"
 msgstr "Avertissement"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:59
 msgid "Window Class"
 msgstr "Classe de la fenêtre"
@@ -368,6 +369,7 @@ msgstr "Options de la fenêtre"
 msgid "Window Property / Pattern:"
 msgstr "Propriété / Motif de fenêtre :"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:59
 msgid "Window Title"
 msgstr "Titre de la fenêtre"

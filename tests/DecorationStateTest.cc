@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
+#include <QSpinBox>
 
 #include <array>
 
@@ -76,8 +77,9 @@ class WindowPicker : public QObject
     Q_CLASSINFO("D-Bus Interface", "org.kde.KWin")
 public:
     QVariantMap info;
+    int calls = 0;
 public Q_SLOTS:
-    QVariantMap queryWindowInfo() const { return info; }
+    QVariantMap queryWindowInfo() { ++calls; return info; }
 };
 
 class DecorationStateTest : public QObject
@@ -147,6 +149,49 @@ private slots:
         QVERIFY(MaterialTest::syncConfig(config));
     }
 
+    void delayedWindowDetection()
+    {
+        WindowPicker picker;
+        picker.info.insert(QStringLiteral("caption"), QStringLiteral("Settings"));
+        auto bus = QDBusConnection::sessionBus();
+        QVERIFY(bus.registerObject(QStringLiteral("/KWin"), &picker, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerService(QStringLiteral("org.kde.KWin")));
+        const auto cleanup = qScopeGuard([&] {
+            bus.unregisterService(QStringLiteral("org.kde.KWin"));
+            bus.unregisterObject(QStringLiteral("/KWin"));
+        });
+
+        Material::DetectDialog dialog(false, nullptr);
+        auto *delay = dialog.findChild<QSpinBox *>();
+        auto *detect = dialog.findChild<QPushButton *>(QString(), Qt::FindDirectChildrenOnly);
+        auto *buttons = dialog.findChild<QDialogButtonBox *>();
+        auto *ok = buttons->button(QDialogButtonBox::Ok);
+        QVERIFY(delay && detect);
+        QCOMPARE(delay->value(), 0);
+        delay->setValue(1);
+        dialog.show();
+        detect->click();
+        buttons->button(QDialogButtonBox::Cancel)->click();
+        QVERIFY(delay->isEnabled());
+        QTest::qWait(1100);
+        QCOMPARE(picker.calls, 0);
+
+        dialog.show();
+        detect->click();
+        QVERIFY(!delay->isEnabled());
+        QVERIFY(!detect->isEnabled());
+        QVERIFY(!ok->isEnabled());
+        QCOMPARE(dialog.findChild<QLabel *>(QStringLiteral("detectionStatus"))->text(), i18n("Window selection starts in %1 s…", 1));
+        QTest::qWait(200);
+        QCOMPARE(picker.calls, 0);
+        QTRY_VERIFY(ok->isEnabled());
+        QCOMPARE(picker.calls, 1);
+        QCOMPARE(dialog.caption(), QStringLiteral("Settings"));
+        QVERIFY(delay->isEnabled());
+        QVERIFY(detect->isEnabled());
+        QCOMPARE(delay->value(), 1);
+    }
+
     void detectWindowTag()
     {
         WindowPicker picker;
@@ -180,13 +225,15 @@ private slots:
             }
         };
         detect({}, true); // No decoration service yet.
-        const auto unavailable = dialog.findChild<QLabel *>()->text();
+        auto *status = dialog.findChild<QLabel *>(QStringLiteral("detectionStatus"));
+        QVERIFY(status);
+        const auto unavailable = status->text();
         {
             QScopedValueRollback emptyReply(picker.info, QVariantMap{});
             QVERIFY(QMetaObject::invokeMethod(&dialog, "detectWindow"));
             QTRY_VERIFY(dialog.findChild<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)->isEnabled());
             QVERIFY(!ok->isEnabled());
-            QCOMPARE(dialog.findChild<QLabel *>()->text(), i18n("No window was detected. Try again."));
+            QCOMPARE(status->text(), i18n("No window was detected. Try again."));
         }
         ExceptionWindow owner;
         owner.setProperty("internalId", id);
@@ -197,40 +244,59 @@ private slots:
         decoration->setSettings(std::make_shared<KDecoration3::DecorationSettings>(&bridge));
         QVERIFY(decoration->init());
         detect({});
-        const auto untagged = dialog.findChild<QLabel *>()->text();
+        const auto title = QStringLiteral("<b>Settings</b> & preferences — a long window title");
+        picker.info.insert(QStringLiteral("caption"), title);
+        QVERIFY(QMetaObject::invokeMethod(&dialog, "detectWindow"));
+        QTRY_VERIFY(ok->isEnabled());
+        const auto labels = dialog.findChildren<QLabel *>();
+        for (const auto &name : {i18n("Window Class"), i18n("Window Title")}) {
+            QLabel *heading = nullptr;
+            QLabel *value = nullptr;
+            for (auto *label : labels) {
+                if (label->text() == name) heading = label;
+                if (label->accessibleName() == name) value = label;
+            }
+            QVERIFY(heading && heading->font().bold());
+            QVERIFY(value && value->wordWrap());
+            QCOMPARE(value->textFormat(), Qt::PlainText);
+            QVERIFY(value->textInteractionFlags().testFlag(Qt::TextSelectableByMouse));
+            QCOMPARE(value->text(), name == i18n("Window Class") ? dialog.windowClass() : title);
+        }
+        picker.info.insert(QStringLiteral("caption"), QStringLiteral("Settings"));
+        const auto untagged = status->text();
         QVERIFY(untagged != unavailable);
         owner.setWindowTag(bridge, QStringLiteral("preferences"));
         picker.info.insert(QStringLiteral("uuid"), QUuid::createUuid().toString());
         detect({}, true);
-        const auto undecorated = dialog.findChild<QLabel *>()->text();
+        const auto undecorated = status->text();
         QVERIFY(undecorated != untagged);
         QVERIFY(undecorated != unavailable);
         picker.info.insert(QStringLiteral("role"), QStringLiteral("direct-role"));
         detect(QStringLiteral("direct-role"));
-        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+        QCOMPARE(status->text(), undecorated);
         Material::DetectDialog titleDialog(false, nullptr);
         QVERIFY(QMetaObject::invokeMethod(&titleDialog, "detectWindow"));
-        QTRY_COMPARE(titleDialog.findChild<QLabel *>()->text(), undecorated);
+        QTRY_COMPARE(titleDialog.findChild<QLabel *>(QStringLiteral("detectionStatus"))->text(), undecorated);
         picker.info.remove(QStringLiteral("uuid"));
         detect(QStringLiteral("direct-role"));
-        QCOMPARE(dialog.findChild<QLabel *>()->text(), untagged);
+        QCOMPARE(status->text(), untagged);
         picker.info.remove(QStringLiteral("role"));
         detect({}, true);
-        QCOMPARE(dialog.findChild<QLabel *>()->text(), unavailable);
+        QCOMPARE(status->text(), unavailable);
         picker.info.insert(QStringLiteral("uuid"), id.toString(QUuid::WithoutBraces));
         detect(QStringLiteral("preferences"));
         picker.info.insert(QStringLiteral("role"), QStringLiteral("direct-role"));
         detect(QStringLiteral("direct-role"));
         picker.info.insert(QStringLiteral("tag"), QStringLiteral("direct-tag"));
         detect(QStringLiteral("direct-tag"));
-        QCOMPARE(dialog.findChild<QLabel *>()->text(), untagged);
+        QCOMPARE(status->text(), untagged);
         decoration.reset();
         detect(QStringLiteral("direct-tag"));
-        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+        QCOMPARE(status->text(), undecorated);
         picker.info.remove(QStringLiteral("tag"));
         picker.info.remove(QStringLiteral("role"));
         detect({}, true);
-        QCOMPARE(dialog.findChild<QLabel *>()->text(), undecorated);
+        QCOMPARE(status->text(), undecorated);
     }
 
     void inactiveTilingAccess_data()
