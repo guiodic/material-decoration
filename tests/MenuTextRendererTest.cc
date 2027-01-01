@@ -44,6 +44,46 @@ private Q_SLOTS:
         QVERIFY(qAbs(inkWidth(0) - inkWidth(50)) <= 2);
     }
 
+    void direction()
+    {
+        Material::MenuTextRenderer renderer;
+        QImage target(240, 48, QImage::Format_ARGB32_Premultiplied);
+        const auto paint = [&](Qt::LayoutDirection direction) {
+            target.fill(Qt::white);
+            QPainter painter(&target);
+            painter.setLayoutDirection(direction);
+            painter.setFont(QFont(QStringLiteral("DejaVu Sans"), 12));
+            return renderer.draw(painter, target.rect(), QStringLiteral("שלום 123..."));
+        };
+        if (!paint(Qt::LayoutDirectionAuto)) {
+            QSKIP("Subpixel masks unavailable");
+        }
+        const auto automatic = target.copy();
+        QVERIFY(paint(Qt::LeftToRight));
+        QVERIFY(target != automatic);
+        QVERIFY(paint(Qt::RightToLeft));
+        QCOMPARE(target, automatic);
+    }
+
+    void fallback()
+    {
+        Material::MenuTextRenderer renderer;
+        QImage target(200, 50, QImage::Format_ARGB32_Premultiplied);
+        target.fill(Qt::white);
+        const auto before = target.copy();
+        QPainter painter(&target);
+        for (const auto separator : {u'\n', u'\r', u'\t', u'\v', u'\f', u'\u0085', u'\u2028', u'\u2029'}) {
+            const QString label = QStringLiteral("File") + QChar(separator) + QStringLiteral("Edit");
+            QVERIFY(!renderer.draw(painter, target.rect(), label));
+            QCOMPARE(target, before);
+        }
+        QVERIFY(!renderer.draw(painter, target.rect(), QString(257, QLatin1Char('F'))));
+        QCOMPARE(target, before);
+        painter.setOpacity(0.5);
+        QVERIFY(!renderer.draw(painter, target.rect(), QStringLiteral("File")));
+        QCOMPARE(target, before);
+    }
+
     void render()
     {
         Material::MenuTextRenderer renderer;
@@ -68,16 +108,22 @@ private Q_SLOTS:
             const bool lcd = mask.format() == QImage::Format_RGB32 && !mask.allGray();
             for (const auto bg : {Qt::white, Qt::lightGray}) {
                 target.fill(bg);
+                const auto blank = target.copy();
                 QCOMPARE(renderer.draw(painter, rect, label), lcd);
+                if (!lcd) {
+                    QCOMPARE(target, blank);
+                }
                 QCOMPARE(!target.allGray(), lcd);
                 const auto rendered = target.copy();
                 target.fill(bg);
                 QCOMPARE(renderer.draw(painter, rect, QStringLiteral("File && Edit")), lcd);
-                QCOMPARE(target, rendered);
+                QCOMPARE(target, lcd ? rendered : blank);
             }
             font.setStyleStrategy(QFont::NoSubpixelAntialias);
             painter.setFont(font);
+            const auto prior = target.copy();
             QVERIFY(!renderer.draw(painter, rect, label));
+            QCOMPARE(target, prior);
         }
     }
 };

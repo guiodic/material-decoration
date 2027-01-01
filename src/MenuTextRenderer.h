@@ -17,8 +17,9 @@ private:
         QPointF offset;
         QImage mask;
     };
-    void prepare(const QFont &font, const QString &label, qreal scale);
+    void prepare(const QFont &font, const QString &label, qreal scale, Qt::LayoutDirection direction);
 
+    Qt::LayoutDirection m_direction = Qt::LayoutDirectionAuto;
     qreal m_scale = 0;
     QFont m_font;
     QString m_label;

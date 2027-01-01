@@ -23,8 +23,9 @@ static QPointF coverageCenter(const QImage &image)
     return total ? moment / total : QPointF();
 }
 
-void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal scale)
+void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal scale, Qt::LayoutDirection direction)
 {
+    m_direction = direction;
     m_scale = scale;
     m_font = font;
     m_label = label;
@@ -43,14 +44,19 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal sc
     }
 
     QTextLayout layout(text, font);
+    QTextOption option;
+    option.setTextDirection(direction);
+    layout.setTextOption(option);
     layout.beginLayout();
     const auto line = layout.createLine();
     layout.endLayout();
-    if (!line.isValid()) {
+    if (!line.isValid() || line.textLength() != text.size()) {
         return;
     }
 
     const QPointF center(line.naturalTextWidth() / 2, line.height() / 2);
+    // Bound the masks retained by each button independently of label length.
+    qsizetype remainingBytes = 256 * 1024;
     QList<Glyph> glyphs;
     for (const auto &run : layout.glyphRuns()) {
         auto raw = run.rawFont();
@@ -65,9 +71,11 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal sc
             if (mask.isNull() && bounds.isEmpty()) {
                 continue;
             }
-            if (mask.format() != QImage::Format_RGB32 || (glyphs.isEmpty() && mask.allGray())) {
+            if (mask.format() != QImage::Format_RGB32 || mask.sizeInBytes() > remainingBytes
+                || (glyphs.isEmpty() && mask.allGray())) {
                 return;
             }
+            remainingBytes -= mask.sizeInBytes();
             const QSize extra = mask.size() - bounds.size().toSize();
             QPoint fringe(extra.width() / 2, extra.height() / 2);
             if (extra.width() % 2 || extra.height() % 2) {
@@ -85,12 +93,18 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
     const auto transform = painter.deviceTransform();
     const auto scale = transform.m11();
     const auto font = painter.font();
-    if (painter.compositionMode() != QPainter::CompositionMode_SourceOver
+    // Let Qt composite overlapping glyphs individually during fades.
+    if (painter.opacity() != 1 || painter.compositionMode() != QPainter::CompositionMode_SourceOver
         || painter.device()->devType() != QInternal::Image || transform.type() > QTransform::TxScale
         || scale <= 0 || !qFuzzyCompare(scale, transform.m22()) || font.underline() || font.overline()
         || font.strikeOut() || (font.styleStrategy() & (QFont::NoAntialias | QFont::NoSubpixelAntialias))
-        || label.contains(QLatin1Char('\n')) || label.contains(QLatin1Char('\t'))) {
+        || label.size() > 256 || label.contains(QChar::LineSeparator) || label.contains(QChar::ParagraphSeparator)) {
         return false;
+    }
+    for (const QChar ch : label) {
+        if (ch.category() == QChar::Other_Control) {
+            return false;
+        }
     }
 
     const auto &target = *static_cast<const QImage *>(painter.device());
@@ -99,15 +113,15 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
         return false;
     }
 
-    if (font != m_font || label != m_label || scale != m_scale) {
-        prepare(font, label, scale);
+    if (font != m_font || label != m_label || scale != m_scale || painter.layoutDirection() != m_direction) {
+        prepare(font, label, scale, painter.layoutDirection());
     }
     if (m_glyphs.isEmpty()) {
         return false;
     }
 
     // Stage only the ink pixels so a translucent pixel can abort the entire label safely.
-    // Repaint through QPainter to preserve its clip and animation opacity.
+    // Repaint through QPainter to preserve its clip.
     QImage result(area.size(), QImage::Format_ARGB32_Premultiplied);
     if (result.isNull()) {
         return false;
