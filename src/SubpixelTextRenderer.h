@@ -3,6 +3,7 @@
 
 #include <QFont>
 #include <QImage>
+#include <QRawFont>
 
 namespace Material
 {
@@ -17,6 +18,7 @@ public:
 
 private:
     struct Glyph {
+        bool rasterize(const QRawFont &raw, quint32 id);
         QPointF offset;
         QImage mask;
     };

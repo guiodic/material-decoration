@@ -9,6 +9,39 @@ class MenuTextRendererTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void sharedGlyphs()
+    {
+        using Renderer = Material::SubpixelTextRenderer;
+        QImage target(400, 80, QImage::Format_ARGB32_Premultiplied);
+        auto paint = [&](Renderer &renderer, qreal scale, bool bold) {
+            target.setDevicePixelRatio(scale);
+            target.fill(Qt::white);
+            QPainter painter(&target);
+            QFont font(QStringLiteral("DejaVu Sans"));
+            font.setPixelSize(16);
+            font.setBold(bold);
+            painter.setFont(font);
+            return renderer.draw(painter, QRectF(0, 0, 200, 40), QStringLiteral("File File"));
+        };
+
+        Renderer menu;
+        if (!paint(menu, 1, false)) {
+            QSKIP("Subpixel masks unavailable");
+        }
+        const auto original = target.copy();
+        Renderer title(Renderer::Role::Caption);
+        QVERIFY(paint(title, 1, true));
+        QVERIFY(target != original);
+        QVERIFY(paint(title, 1.25, false));
+        auto scaled = target.copy();
+        scaled.setDevicePixelRatio(1);
+        QVERIFY(scaled != original);
+        QVERIFY(paint(title, 1, false));
+        QCOMPARE(target, original);
+        QVERIFY(paint(menu, 1, false));
+        QCOMPARE(target, original);
+    }
+
     void caption()
     {
         using Renderer = Material::SubpixelTextRenderer;

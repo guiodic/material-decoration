@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SubpixelTextRenderer.h"
 
+#include <QCache>
 #include <QPainter>
 #include <QTextLayout>
+#include <utility>
 
 namespace Material
 {
+static constexpr qsizetype maxLabelBytes = 256 * 1024;
+
 // A one-pixel LCD fringe can be on either side. Match the center of
 // coverage to the ordinary glyph to locate that extra row or column.
 static QPointF coverageCenter(const QImage &image)
@@ -21,6 +25,26 @@ static QPointF coverageCenter(const QImage &image)
         }
     }
     return total ? moment / total : QPointF();
+}
+
+bool SubpixelTextRenderer::Glyph::rasterize(const QRawFont &raw, quint32 id)
+{
+    const auto bounds = raw.boundingRect(id);
+    mask = raw.alphaMapForGlyph(id, QRawFont::SubPixelAntialiasing);
+    if (mask.isNull() && bounds.isEmpty()) {
+        return true;
+    }
+    if (mask.format() != QImage::Format_RGB32 || mask.sizeInBytes() > maxLabelBytes) {
+        return false;
+    }
+    const QSize extra = mask.size() - bounds.size().toSize();
+    QPoint fringe(extra.width() / 2, extra.height() / 2);
+    if (extra.width() % 2 || extra.height() % 2) {
+        const auto gray = raw.alphaMapForGlyph(id, QRawFont::PixelAntialiasing);
+        fringe = (coverageCenter(mask) - coverageCenter(gray)).toPoint();
+    }
+    offset = bounds.topLeft() - fringe;
+    return true;
 }
 
 void SubpixelTextRenderer::prepare(const QFont &font, const QString &label, qreal scale, Qt::LayoutDirection direction)
@@ -57,33 +81,44 @@ void SubpixelTextRenderer::prepare(const QFont &font, const QString &label, qrea
     m_width = line.naturalTextWidth();
     const QPointF center(m_width / 2, line.height() / 2);
     // Bound the masks retained by each renderer independently of label length.
-    qsizetype remainingBytes = 256 * 1024;
+    qsizetype remainingBytes = maxLabelBytes;
     QList<Glyph> glyphs;
+    // QRawFont is thread-affine. Key on the original engine and scale since
+    // setPixelSize can create a different engine on every layout.
+    using Key = std::pair<std::pair<QRawFont, qreal>, quint32>;
+    static thread_local QCache<Key, Glyph> cache(2 * 1024 * 1024);
     for (const auto &run : layout.glyphRuns()) {
-        auto raw = run.rawFont();
-        if (scale != 1) {
-            raw.setPixelSize(raw.pixelSize() * scale);
-        }
+        const auto fontKey = std::make_pair(run.rawFont(), scale);
+        QRawFont raw;
         const auto ids = run.glyphIndexes();
         const auto positions = run.positions();
         for (qsizetype i = 0; i < ids.size(); ++i) {
-            const auto bounds = raw.boundingRect(ids.at(i));
-            const auto mask = raw.alphaMapForGlyph(ids.at(i), QRawFont::SubPixelAntialiasing);
-            if (mask.isNull() && bounds.isEmpty()) {
+            const Key key{fontKey, ids.at(i)};
+            Glyph glyph;
+            if (const auto *cached = cache.object(key)) {
+                glyph = *cached;
+            } else {
+                if (!raw.isValid()) {
+                    raw = fontKey.first;
+                    if (scale != 1) {
+                        raw.setPixelSize(raw.pixelSize() * scale);
+                    }
+                }
+                if (!glyph.rasterize(raw, ids.at(i))) {
+                    return;
+                }
+                // Charge empty glyphs too, so spaces cannot grow the cache unboundedly.
+                cache.insert(key, new Glyph(glyph), glyph.mask.sizeInBytes() + sizeof(Key) + sizeof(Glyph));
+            }
+            if (glyph.mask.isNull()) {
                 continue;
             }
-            if (mask.format() != QImage::Format_RGB32 || mask.sizeInBytes() > remainingBytes
-                || (glyphs.isEmpty() && mask.allGray())) {
+            if (glyph.mask.sizeInBytes() > remainingBytes || (glyphs.isEmpty() && glyph.mask.allGray())) {
                 return;
             }
-            remainingBytes -= mask.sizeInBytes();
-            const QSize extra = mask.size() - bounds.size().toSize();
-            QPoint fringe(extra.width() / 2, extra.height() / 2);
-            if (extra.width() % 2 || extra.height() % 2) {
-                const auto gray = raw.alphaMapForGlyph(ids.at(i), QRawFont::PixelAntialiasing);
-                fringe = (coverageCenter(mask) - coverageCenter(gray)).toPoint();
-            }
-            glyphs.append({(positions.at(i) - center) * scale + bounds.topLeft() - fringe, mask});
+            remainingBytes -= glyph.mask.sizeInBytes();
+            glyph.offset += (positions.at(i) - center) * scale;
+            glyphs.append(std::move(glyph));
         }
     }
     m_glyphs = std::move(glyphs);
