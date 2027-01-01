@@ -285,7 +285,7 @@ var materialTiling;
 
     function savedScreen(state) {
         const matches = workspace.screens.filter(function (screen) { return matchesSavedScreen(screen, state); });
-        // Older v4 entries can lack the dimensions and role of overlapping screens.
+        // Two secondary screens can share the same logical geometry.
         return matches.length === 1 ? matches[0] : null;
     }
 

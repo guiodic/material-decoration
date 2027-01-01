@@ -36,9 +36,7 @@ sync. Other configurations are migrated when encountered.
 **Primary screen fallback.** If neither exact nor migrated data is available
 when opening a window, Material checks `LastPrimary` for the same application,
 tag and virtual desktop configuration. Saving on the primary stores an independent
-copy of the window state. Saving on a secondary clears it. Earlier development
-builds stored a layout reference here. Material ignores those references because
-the referenced placement may have changed. Exact layout entries remain usable.
+copy of the window state. Saving on a secondary clears it.
 The window can reopen at the same offset on the current primary whenever
 that screen is known, including after a primary swap or resolution change. The normal screen preference,
 work-area limits and tiling rules still apply. A lookup alone does not save a

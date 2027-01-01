@@ -274,8 +274,6 @@ static bool storeWindowState(const QString &key, const QVariantMap &state, const
     if (updateLast && scope == tracker->current() && !tracker->desktopScope().isEmpty()) {
         auto last = KConfigGroup(config, key).group("LastPrimary").group(tracker->desktopScope());
         if (!tracker->primaryOrigin().isEmpty() && saved.value("outputOrigin").toMap() == tracker->primaryOrigin()) {
-            last.deleteEntry("Scope");
-            last.deleteEntry("Count");
             last.writeEntry("State", json);
         } else {
             last.deleteGroup();

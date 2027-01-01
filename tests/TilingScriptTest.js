@@ -359,9 +359,12 @@ for (const extra of [{}, {desktopIds: ['removed']}, {onAllDesktops: true}]) {
 {
     const f = fixture();
     f.workspace.screens.unshift({name: 'Other', geometry: {...f.output.geometry}});
+    const primary = {name: 'Primary', geometry: {...f.output.geometry, x: 1920}};
+    f.workspace.screens.push(primary);
+    f.workspace.screenOrder = [primary, f.output, f.workspace.screens[0]];
     f.target.maximizeMode = 3;
-    assert.equal(f.restoreImmediately(savedState()), true);
-    assert.equal(f.target.output, f.output, 'ambiguous old origins must preserve KWin’s screen choice');
+    assert.equal(f.restoreImmediately(savedState({outputOrigin: {...f.output.geometry, primary: false}})), true);
+    assert.equal(f.target.output, f.output, 'indistinguishable secondaries must preserve KWin’s screen choice');
 }
 for (const width of [1280, 1920]) {
     const f = fixture();
