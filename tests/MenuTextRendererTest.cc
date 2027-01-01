@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include "MenuTextRenderer.h"
+#include "SubpixelTextRenderer.h"
 
 #include <QPainter>
 #include <QTest>
@@ -9,9 +9,42 @@ class MenuTextRendererTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void caption()
+    {
+        using Renderer = Material::SubpixelTextRenderer;
+        Renderer caption(Renderer::Role::Caption);
+        Renderer menu;
+        QImage target(500, 60, QImage::Format_ARGB32_Premultiplied);
+        for (const qreal scale : {1.0, 1.25}) {
+            target.setDevicePixelRatio(scale);
+            const QRectF rect(4, 0, 390, 40);
+            auto paint = [&](Renderer &renderer, const QString &text, Qt::Alignment alignment) {
+                target.fill(Qt::white);
+                QPainter painter(&target);
+                painter.setFont(QFont(QStringLiteral("DejaVu Sans"), 12, QFont::Bold));
+                return renderer.draw(painter, rect, text, alignment);
+            };
+            const QString title = QStringLiteral("File & Edit");
+            if (!paint(caption, title, Qt::AlignCenter)) {
+                QSKIP("Subpixel masks unavailable");
+            }
+            const auto centered = target.copy();
+            QVERIFY(!centered.allGray());
+            QVERIFY(paint(menu, QStringLiteral("File && Edit"), Qt::AlignCenter));
+            QCOMPARE(target, centered);
+            QVERIFY(paint(caption, title, Qt::AlignLeft));
+            QVERIFY(target.copy(0, 0, 140, 60) != centered.copy(0, 0, 140, 60));
+            QVERIFY(paint(caption, title, Qt::AlignRight));
+            QVERIFY(!target.copy(qRound(300 * scale), 0, 100, 60).allGray());
+            QVERIFY(target.copy(0, 0, 140, 60).allGray());
+            QVERIFY(paint(caption, QStringLiteral("שלום 123..."), Qt::AlignLeft));
+            QVERIFY(!target.copy(0, 0, 140, 60).allGray());
+        }
+    }
+
     void fractionalSpacing()
     {
-        Material::MenuTextRenderer renderer;
+        Material::SubpixelTextRenderer renderer;
         QImage target(600, 100, QImage::Format_ARGB32_Premultiplied);
         target.setDevicePixelRatio(1.25);
         target.fill(Qt::white);
@@ -46,7 +79,7 @@ private Q_SLOTS:
 
     void direction()
     {
-        Material::MenuTextRenderer renderer;
+        Material::SubpixelTextRenderer renderer;
         QImage target(240, 48, QImage::Format_ARGB32_Premultiplied);
         const auto paint = [&](Qt::LayoutDirection direction) {
             target.fill(Qt::white);
@@ -67,7 +100,7 @@ private Q_SLOTS:
 
     void fallback()
     {
-        Material::MenuTextRenderer renderer;
+        Material::SubpixelTextRenderer renderer;
         QImage target(200, 50, QImage::Format_ARGB32_Premultiplied);
         target.fill(Qt::white);
         const auto before = target.copy();
@@ -86,7 +119,7 @@ private Q_SLOTS:
 
     void render()
     {
-        Material::MenuTextRenderer renderer;
+        Material::SubpixelTextRenderer renderer;
         for (const qreal scale : {1.0, 1.25}) {
             QImage target(200, 50, QImage::Format_ARGB32_Premultiplied);
             target.setDevicePixelRatio(scale);

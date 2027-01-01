@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include "MenuTextRenderer.h"
+#include "SubpixelTextRenderer.h"
 
 #include <QPainter>
 #include <QTextLayout>
@@ -23,7 +23,7 @@ static QPointF coverageCenter(const QImage &image)
     return total ? moment / total : QPointF();
 }
 
-void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal scale, Qt::LayoutDirection direction)
+void SubpixelTextRenderer::prepare(const QFont &font, const QString &label, qreal scale, Qt::LayoutDirection direction)
 {
     m_direction = direction;
     m_scale = scale;
@@ -34,7 +34,7 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal sc
     // TextHideMnemonic removes a single ampersand and displays && literally.
     QString text;
     for (qsizetype i = 0; i < label.size(); ++i) {
-        if (label.at(i) == QLatin1Char('&')) {
+        if (m_role == Role::Menu && label.at(i) == QLatin1Char('&')) {
             ++i;
             if (i == label.size()) {
                 break;
@@ -54,8 +54,9 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal sc
         return;
     }
 
-    const QPointF center(line.naturalTextWidth() / 2, line.height() / 2);
-    // Bound the masks retained by each button independently of label length.
+    m_width = line.naturalTextWidth();
+    const QPointF center(m_width / 2, line.height() / 2);
+    // Bound the masks retained by each renderer independently of label length.
     qsizetype remainingBytes = 256 * 1024;
     QList<Glyph> glyphs;
     for (const auto &run : layout.glyphRuns()) {
@@ -88,7 +89,7 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal sc
     m_glyphs = std::move(glyphs);
 }
 
-bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString &label)
+bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString &label, Qt::Alignment alignment)
 {
     const auto transform = painter.deviceTransform();
     const auto scale = transform.m11();
@@ -108,7 +109,7 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
     }
 
     const auto &target = *static_cast<const QImage *>(painter.device());
-    const QRect area = transform.mapRect(rect).toRect().intersected(target.rect());
+    QRect area = transform.mapRect(rect).toRect().intersected(target.rect());
     if (area.isEmpty()) {
         return false;
     }
@@ -120,6 +121,22 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
         return false;
     }
 
+    QPointF anchor = rect.center();
+    if (!(alignment & Qt::AlignHCenter)) {
+        const bool right = alignment.testFlag(Qt::AlignRight) != (m_direction == Qt::RightToLeft);
+        anchor.setX(right ? rect.right() - m_width / 2 : rect.left() + m_width / 2);
+    }
+    const QPointF deviceCenter = transform.map(anchor);
+    // A short centered caption can occupy only a fraction of a wide title bar.
+    QRect inkBounds;
+    for (const auto &glyph : std::as_const(m_glyphs)) {
+        inkBounds |= glyph.mask.rect().translated((deviceCenter + glyph.offset).toPoint());
+    }
+    area &= inkBounds;
+    if (area.isEmpty()) {
+        return false;
+    }
+
     // Stage only the ink pixels so a translucent pixel can abort the entire label safely.
     // Repaint through QPainter to preserve its clip.
     QImage result(area.size(), QImage::Format_ARGB32_Premultiplied);
@@ -127,7 +144,7 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
         return false;
     }
     result.fill(Qt::transparent);
-    const QPointF center = transform.map(rect.center()) - area.topLeft();
+    const QPointF center = deviceCenter - area.topLeft();
     const QRgb color = painter.pen().color().rgba();
     const auto blend = [alpha = qAlpha(color)](int bg, int fg, int coverage) {
         // Both coverage and foreground alpha are in [0, 255].

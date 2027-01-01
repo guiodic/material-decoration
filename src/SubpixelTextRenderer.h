@@ -7,10 +7,13 @@
 namespace Material
 {
 // Cache only coverage. Foreground, hover background and opacity change independently.
-class MenuTextRenderer
+class SubpixelTextRenderer
 {
 public:
-    bool draw(QPainter &painter, const QRectF &rect, const QString &label);
+    enum class Role { Menu, Caption };
+    explicit SubpixelTextRenderer(Role role = Role::Menu) : m_role(role) {}
+
+    bool draw(QPainter &painter, const QRectF &rect, const QString &label, Qt::Alignment alignment = Qt::AlignCenter);
 
 private:
     struct Glyph {
@@ -19,6 +22,8 @@ private:
     };
     void prepare(const QFont &font, const QString &label, qreal scale, Qt::LayoutDirection direction);
 
+    Role m_role;
+    qreal m_width = 0;
     Qt::LayoutDirection m_direction = Qt::LayoutDirectionAuto;
     qreal m_scale = 0;
     QFont m_font;

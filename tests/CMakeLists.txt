@@ -148,7 +148,7 @@ if(NODE_EXECUTABLE)
     add_test(NAME tilingscript COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/TilingScriptTest.js)
 endif()
 
-add_executable(menutextrenderer_test MenuTextRendererTest.cc ../src/MenuTextRenderer.cc)
+add_executable(menutextrenderer_test MenuTextRendererTest.cc ../src/SubpixelTextRenderer.cc)
 set_target_properties(menutextrenderer_test PROPERTIES AUTOMOC ON)
 target_include_directories(menutextrenderer_test PRIVATE ../src)
 target_link_libraries(menutextrenderer_test PRIVATE Qt6::Gui Qt6::Test)
