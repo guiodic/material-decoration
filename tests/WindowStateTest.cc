@@ -2662,7 +2662,6 @@ private slots:
             window.finishInteraction();
         }
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        const auto oldDesktops = Material::WindowStateScope::self()->desktopScope();
         const bool gridChanged = action == "move-with-grid-change";
         workspace.removeOutput(&b);
         if (gridChanged) workspace.setProperty("desktopGridWidth", 3);
@@ -2698,15 +2697,21 @@ private slots:
             QCOMPARE(saved.value("outputName").toString(), "A");
             QCOMPARE(saved.value("position").toMap().value("x").toInt(), action == "resize" ? 110 : 315);
             QCOMPARE(saved.value("outputPosition").toMap().value("x").toInt(), 0);
-            if (!anotherChange && !failedInitialRestore) {
-                const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
-                const auto last = KConfigGroup(config, key).group("LastPrimary");
-                QCOMPARE(last.group(oldDesktops).readEntry("Scope", QString()), gridChanged ? QString() : onlyA);
-                QCOMPARE(last.group(Material::WindowStateScope::self()->desktopScope()).readEntry("Scope", QString()), onlyA);
-            }
             QVERIFY(!saved.contains("normalSize"));
             QVERIFY(!saved.contains("size"));
         } else QCOMPARE(saved, onB);
+        if (manual && !failedInitialRestore) {
+            // A new layout should use the actual primary save, even though
+            // the manual move also rewrote the exact two-screen placement.
+            workspace.setProperty("desktopGridWidth", 1);
+            a.setProperty("geometry", QRect(0, 0, 1600, 900));
+            workspace.finish();
+            const auto fallback = Material::readCurrentWindowState(key, currentScope(), true);
+            const auto expected = gridChanged ? onB : Material::readWindowState(key, onlyA);
+            QVERIFY(!expected.isEmpty());
+            QCOMPARE(fallback.value("position"), expected.value("position"));
+            QCOMPARE(fallback.value("outputPosition"), expected.value("outputPosition"));
+        }
         // Reconnect with the original layout and check which output is restored.
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
         a.setProperty("geometry", QRect(1920, 0, 1920, 1080));

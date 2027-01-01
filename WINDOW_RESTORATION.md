@@ -34,9 +34,11 @@ v3 did not record that role. The old entry is removed only after a successful
 sync. Other configurations are migrated when encountered.
 
 **Primary screen fallback.** If neither exact nor migrated data is available
-when opening a window, Material checks one reference per application, tag and
-virtual desktop configuration under `LastPrimary`. A save on the primary records
-the layout. A subsequent save on a secondary clears the reference.
+when opening a window, Material checks `LastPrimary` for the same application,
+tag and virtual desktop configuration. Saving on the primary stores an independent
+copy of the window state. Saving on a secondary clears it. Earlier development
+builds stored a layout reference here. Material ignores those references because
+the referenced placement may have changed. Exact layout entries remain usable.
 The window can reopen at the same offset on the current primary whenever
 that screen is known, including after a primary swap or resolution change. The normal screen preference,
 work-area limits and tiling rules still apply. A lookup alone does not save a
@@ -140,9 +142,8 @@ independently.
   the old configuration's placement. An interactive move or resize afterwards
   also updates the preceding configuration at closure or the next configuration
   change, provided the destination screen existed there. Reconnecting the
-  original layout then uses that deliberate placement. If the destination was
-  secondary in that layout, Material clears its old desktop configuration’s
-  `LastPrimary` reference only if it still points to that layout. Automatic geometry
+  original layout then uses that deliberate placement. Updating the previous
+  layout affects only its exact entry and leaves `LastPrimary` untouched. Automatic geometry
   changes and activation alone do not count as user intervention.
 - **Shared identity and failures:** normally, the last closed window supplies
   the shared state. A failed restoration protects pre-existing data, including
