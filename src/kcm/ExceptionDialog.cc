@@ -138,10 +138,11 @@ void ExceptionDialog::onHideTitleBarToggled(bool checked)
 
 void ExceptionDialog::onDetectClicked()
 {
-    DetectDialog dialog(m_exceptionTypeCombo->currentIndex() == static_cast<int>(ExceptionType::WindowClass), this);
+    const bool matchClass = m_exceptionTypeCombo->currentIndex() == static_cast<int>(ExceptionType::WindowClass);
+    DetectDialog dialog(matchClass, this);
     if (dialog.exec() == QDialog::Accepted) {
         QString text;
-        if (m_exceptionTypeCombo->currentIndex() == 1) { // Window Class
+        if (matchClass) {
             text = dialog.windowClass();
             if (const auto tagOrRole = dialog.selectedTagOrRole()) {
                 m_tagOrRole->setText(*tagOrRole);
@@ -193,7 +194,7 @@ void ExceptionDialog::applyToException(InternalSettingsPtr &exception)
     exception->setExceptionPattern(m_patternLineEdit->text().trimmed());
     exception->setExceptionType(m_exceptionTypeCombo->currentIndex());
     exception->setExceptionTagOrRole(exception->exceptionType() == static_cast<int>(ExceptionType::WindowClass)
-                                         ? m_tagOrRole->text().trimmed() : QString());
+                                         ? m_tagOrRole->text() : QString());
     exception->setMatchingMode(m_matchingModeCombo->currentIndex());
 
     int mask = ExceptionMask::HideTitleBar |

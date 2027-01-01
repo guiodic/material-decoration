@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ExceptionList.h"
+#include "kcm/ExceptionDialog.h"
+#include <QLineEdit>
 #include "KConfigSync.h"
 #include "SettingsProvider.h"
 
@@ -32,6 +34,23 @@ private slots:
         }
     }
 
+    void exceptionDialogPreservesTagWhitespace()
+    {
+        auto exception = Material::InternalSettingsPtr::create();
+        exception->setExceptionType(static_cast<int>(Material::ExceptionType::WindowClass));
+        exception->setExceptionPattern(QStringLiteral("test-window"));
+        exception->setExceptionTagOrRole(QStringLiteral("main"));
+        Material::ExceptionDialog dialog;
+        dialog.setException(exception);
+        for (auto *edit : dialog.findChildren<QLineEdit *>()) {
+            if (edit->text() == QStringLiteral("main")) {
+                edit->setText(QStringLiteral(" preferences "));
+            }
+        }
+        dialog.applyToException(exception);
+        QCOMPARE(exception->exceptionTagOrRole(), QStringLiteral(" preferences "));
+    }
+
     void exceptionRoundTrip()
     {
         QTemporaryDir directory;
@@ -39,8 +58,8 @@ private slots:
         auto config = KSharedConfig::openConfig(directory.filePath(QStringLiteral("exceptionsrc")), KConfig::SimpleConfig);
         for (bool enabled : {false, true}) {
             auto exception = Material::InternalSettingsPtr::create();
-            exception->setExceptionTagOrRole(QStringLiteral("preferences"));
-            QCOMPARE(Material::cloneInternalSettings(exception)->exceptionTagOrRole(), QStringLiteral("preferences"));
+            exception->setExceptionTagOrRole(QStringLiteral(" preferences "));
+            QCOMPARE(Material::cloneInternalSettings(exception)->exceptionTagOrRole(), QStringLiteral(" preferences "));
             exception->setExceptionPattern(QStringLiteral("test-window"));
             exception->setMask(Material::ExceptionMask::MenusFollowDecorationColors);
             exception->setMenusFollowDecorationColors(enabled);
@@ -51,7 +70,7 @@ private slots:
             Material::ExceptionList loaded;
             loaded.readConfig(config);
             QCOMPARE(loaded.exceptions().size(), 1);
-            QCOMPARE(loaded.exceptions().first()->exceptionTagOrRole(), QStringLiteral("preferences"));
+            QCOMPARE(loaded.exceptions().first()->exceptionTagOrRole(), QStringLiteral(" preferences "));
             QVERIFY(loaded.exceptions().first()->mask() & Material::ExceptionMask::MenusFollowDecorationColors);
             QCOMPARE(loaded.exceptions().first()->menusFollowDecorationColors(), enabled);
         }

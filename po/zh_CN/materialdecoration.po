@@ -280,6 +280,10 @@ msgstr "启用模糊搜索"
 msgid "Exact Match"
 msgstr "精确匹配"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "未检测到窗口。请重试。"
+
 #: src/kcm/DetectDialog.cc:82
 msgid "Failed to detect window info: %1"
 msgstr "未能检测到窗口信息：%1"

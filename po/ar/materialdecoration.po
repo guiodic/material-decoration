@@ -156,6 +156,10 @@ msgstr ""
 "فئة النافذة الملتقطة: %1\n"
 "عنوان النافذة الملتقط: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "لم تُكتشف أي نافذة. حاول مرة أخرى."
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

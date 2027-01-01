@@ -12,9 +12,9 @@ namespace Material
 inline QString windowTag(const KDecoration3::Decoration *decoration)
 {
 #if HAVE_KDEC_TAG
-    const auto tag = decoration->window()->tag();
-    if (!tag.isEmpty()) {
-        return tag;
+    if (const auto *window = decoration->window()) {
+        const auto tag = window->tag();
+        if (!tag.isEmpty()) return tag;
     }
     // A newer library can still be paired with a pre-V5 KWin backend.
 #endif

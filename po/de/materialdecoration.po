@@ -280,6 +280,10 @@ msgstr "Unscharfe Suche aktivieren"
 msgid "Exact Match"
 msgstr "Exakte Übereinstimmung"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Es wurde kein Fenster erkannt. Versuchen Sie es erneut."
+
 #: src/kcm/DetectDialog.cc:82
 msgid "Failed to detect window info: %1"
 msgstr "Fensterinformationen konnten nicht erkannt werden: %1"

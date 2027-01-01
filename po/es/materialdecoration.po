@@ -280,6 +280,10 @@ msgstr "Activar búsqueda difusa"
 msgid "Exact Match"
 msgstr "Coincidencia exacta"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "No se ha detectado ninguna ventana. Inténtelo de nuevo."
+
 #: src/kcm/DetectDialog.cc:82
 msgid "Failed to detect window info: %1"
 msgstr "Error al detectar la información de la ventana: %1"

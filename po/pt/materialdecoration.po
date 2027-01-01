@@ -156,6 +156,10 @@ msgstr ""
 "Classe da janela detetada: %1\n"
 "Título da janela detetado: %2"
 
+#: src/kcm/DetectDialog.cc
+msgid "No window was detected. Try again."
+msgstr "Não foi detetada nenhuma janela. Tente novamente."
+
 #: src/kcm/DetectDialog.cc:86
 #, kde-format
 msgid "Failed to detect window info: %1"

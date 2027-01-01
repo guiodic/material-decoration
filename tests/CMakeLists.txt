@@ -69,10 +69,11 @@ if(DBUS_RUN_SESSION)
     add_test(NAME dbusmenustalelayout COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:dbusmenustalelayout_test>)
     set_tests_properties(dbusmenustalelayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
 
-    add_executable(menucolorssettings_test MenuColorsSettingsTest.cc)
+    add_executable(menucolorssettings_test MenuColorsSettingsTest.cc ../src/kcm/ExceptionDialog.cc ../src/kcm/DetectDialog.cc)
+    target_compile_definitions(menucolorssettings_test PRIVATE TRANSLATION_DOMAIN="materialdecoration")
     set_target_properties(menucolorssettings_test PROPERTIES AUTOMOC ON)
     target_include_directories(menucolorssettings_test PRIVATE ../src ${PROJECT_BINARY_DIR}/src ${PROJECT_BINARY_DIR})
-    target_link_libraries(menucolorssettings_test PRIVATE materialdecoration_core Qt6::Widgets Qt6::Test)
+    target_link_libraries(menucolorssettings_test PRIVATE materialdecoration_core Qt6::Widgets Qt6::Test Qt6::DBus KF6::I18n)
     add_test(NAME menucolorssettings COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:menucolorssettings_test>)
     set_tests_properties(menucolorssettings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 

@@ -103,6 +103,11 @@ void DetectDialog::detectWindow()
         }
 
         const auto info = reply.value();
+        if (info.isEmpty()) {
+            m_detectButton->setEnabled(true);
+            m_statusLabel->setText(i18n("No window was detected. Try again."));
+            return;
+        }
         m_windowClass = info.value(QStringLiteral("resourceClass")).toString();
         if (m_windowClass.isEmpty()) {
             m_windowClass = info.value(QStringLiteral("resourceName")).toString();

@@ -371,6 +371,35 @@ private slots:
         QCOMPARE(immediateRequests.size() - count, restores ? 1 : 0);
         if (restores) QCOMPARE(immediateRequests.last().value("position"), saved.value("position"));
     }
+    void closeBeforeRefreshProtectsLateTag_data() {
+        QTest::addColumn<bool>("additional");
+        QTest::newRow("before-first-frame") << false;
+        QTest::newRow("after-kwin-placement") << true;
+    }
+    void closeBeforeRefreshProtectsLateTag() {
+        QFETCH(bool, additional);
+        KWin::WaylandWindow window, other;
+        const QString app = "org.example.StateTest.Close." + QUuid::createUuid().toString();
+        setup(window, app);
+        setup(other, app);
+        defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(additional ?
+            QList<QObject *>{&other} : QList<QObject *>{}));
+        const auto scope = currentScope();
+        window.setProperty("tag", "preferences");
+        const auto key = Material::windowStateKey(&window);
+        auto state = Material::captureWindowState(&window);
+        state.insert("position", QVariantMap{{"x", 400}, {"y", 300}});
+        QVERIFY(Material::writeWindowState(key, state, scope));
+        const auto saved = Material::readWindowState(key, scope);
+        window.setProperty("tag", "");
+        MaterialTest::Bridge bridge;
+        StateDecoration decoration(&window, &bridge);
+        Material::configureWindowState(&decoration, true, true, true, false, true);
+        if (additional) window.map();
+        window.setProperty("tag", "preferences");
+        window.close();
+        QCOMPARE(Material::readWindowState(key, scope), saved);
+    }
     void lateTagWithoutSavedStateAllowsSavingOnClose() {
         const QString app = "org.example.StateTest.LateTag." + QUuid::createUuid().toString();
         KWin::WaylandWindow window, other;
@@ -1481,7 +1510,7 @@ private slots:
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
         for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
-                                     "kwin-placement-retry-scope-change", "kwin-placement-retry-sibling-closed"})
+                                     "kwin-placement-retry-scope-change", "kwin-placement-retry-late-sibling", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
@@ -1544,6 +1573,8 @@ private slots:
             saved.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 4}});
             QVERIFY(Material::writeWindowState(Material::windowStateKey(&source), saved, currentScope()));
         }
+        const bool lateSibling = scenario == "kwin-placement-retry-late-sibling";
+        if (lateSibling) workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{}));
         QScopedValueRollback availability(immediateAvailable, !delayedScript);
         const auto count = immediateRequests.size();
         Material::configureWindowState(&targetDecoration, true, true, true, false, keepPlacement);
@@ -1554,7 +1585,7 @@ private slots:
         target.map();
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
-            if (scenario == "kwin-placement-retry-scope-change") {
+            if (lateSibling || scenario == "kwin-placement-retry-scope-change") {
                 const auto before = currentScope();
                 output.setProperty("name", "replacement");
                 output.setProperty("geometry", QRect(0, 0, 1920, 1080));
@@ -1568,6 +1599,7 @@ private slots:
                 const auto saved = Material::readWindowState(key, after);
                 QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
                 QCOMPARE(currentScope(), after);
+                if (lateSibling) workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&source, &target}));
                 const auto calls = immediateCalls;
                 QTRY_VERIFY(immediateCalls > calls);
                 target.close();

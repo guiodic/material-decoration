@@ -125,7 +125,10 @@ independently.
   a tile that could not be restored. Interactive movement/resizing cancels
   pending restoration and permits saving the user's placement.
 - **Configuration changes during startup:** restoration reloads the matching
-  state, using the current desktop as fallback.
+  state, using the current desktop as fallback. Save permissions belong to the
+  application and tag within a specific configuration. A retry that discovers
+  a sibling cannot transfer KWin’s initial placement permission to another
+  identity or configuration.
 - **Desktop identity:** deleted and recreated desktops receive new UUIDs and
   therefore form a different configuration, even with identical names.
 

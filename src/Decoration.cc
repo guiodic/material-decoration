@@ -498,7 +498,9 @@ bool Decoration::init()
     if (auto *owner = parent()) {
         const auto slot = metaObject()->method(metaObject()->indexOfSlot("updateWindowException()"));
         for (const char *name : {"tag", "windowRole"}) {
-            const auto property = owner->metaObject()->property(owner->metaObject()->indexOfProperty(name));
+            const int index = owner->metaObject()->indexOfProperty(name);
+            if (index < 0) continue;
+            const auto property = owner->metaObject()->property(index);
             if (property.hasNotifySignal()) {
                 connect(owner, property.notifySignal(), this, slot);
             }
