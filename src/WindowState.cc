@@ -335,7 +335,7 @@ public:
             // Capture this for every open window before any sibling can close
             // and create a state in the newly entered configuration.
             if (!m_enabled || m_window->property("deleted").toBool()) return;
-            rememberSavePermission(newScope);
+            rememberSavePermission(windowStateKey(m_window), newScope);
             // Only carry a deliberate placement back across output removal.
             // Adding a screen or changing desktops keeps independent states.
             auto *workspace = windowStateWorkspace();
@@ -349,7 +349,7 @@ public:
             if (!removed) {
                 m_previousScope.clear();
                 m_previousOutputs.clear();
-                m_userAdjustedAfterRemoval = false;
+                m_adjustedWindowKey.clear();
             }
         });
         connect(scope, &WindowStateScope::snapshotRequested, this, [this](const QString &oldScope, const QVariantMap &origins) {
@@ -361,7 +361,7 @@ public:
             saveState(oldScope, state, false);
             m_previousScope = oldScope;
             m_previousOutputs = origins.keys();
-            m_userAdjustedAfterRemoval = false;
+            m_adjustedWindowKey.clear();
         });
         m_normalSizeTimer.setSingleShot(true);
         connect(&m_normalSizeTimer, &QTimer::timeout, this, &WindowStateController::rememberSettledNormalSize);
@@ -393,17 +393,18 @@ public:
                 if (value.value<QObject *>() != m_window) continue;
                 m_restoreStarted = true;
                 const auto currentScope = scope->current();
-                m_saveAllowed.insert(currentScope, true);
+                const auto key = windowStateKey(m_window);
+                m_saveAllowed.insert({key, currentScope}, true);
                 rememberNormalSize();
                 updateTile();
-                const auto saved = readCurrentWindowState(windowStateKey(m_window), currentScope);
+                const auto saved = readCurrentWindowState(key, currentScope);
                 const auto tile = saved.value("tile").toMap();
                 if (!tile.isEmpty()) {
                     const auto match = matchesSavedWindowState(decoration, saved);
                     if (match == WindowRestoreResult::Succeeded) {
                         if (tile.value("kind") == QLatin1String("quick")) m_customQuickTile = tile;
                         m_normalSize = tile.value("normalSize").toMap();
-                    } else if (match == WindowRestoreResult::Unavailable) m_saveAllowed.insert(currentScope, false);
+                    } else if (match == WindowRestoreResult::Unavailable) m_saveAllowed.insert({key, currentScope}, false);
                 }
                 return;
             }
@@ -465,6 +466,7 @@ private slots:
         // KWin has placed and added the window while handling this signal.
         // Restore synchronously before returning to the render loop; queuing a
         // timer or D-Bus round trip here exposes the initial centered frame.
+        m_initialPlacement = {windowStateKey(m_window), WindowStateScope::self()->current()};
         if (m_enabled) restore();
         releaseVisibilityGuard();
     }
@@ -482,8 +484,8 @@ private slots:
     {
         if (!m_enabled || !m_restoreStarted || m_restoring) return;
         const auto scope = WindowStateScope::self()->current();
-        m_saveAllowed.insert(scope, true);
-        if (!m_previousScope.isEmpty() && scope != m_previousScope) m_userAdjustedAfterRemoval = true;
+        m_saveAllowed.insert({windowStateKey(m_window), scope}, true);
+        if (!m_previousScope.isEmpty() && scope != m_previousScope) m_adjustedWindowKey = windowStateKey(m_window);
     }
     void updateTile()
     {
@@ -551,7 +553,7 @@ private slots:
             this, SLOT(markTileResized()), Qt::DirectConnection);
         m_restoreCancelled = true;
         Q_EMIT restorationStopped();
-        if (m_enabled) m_saveAllowed.insert(WindowStateScope::self()->current(), true);
+        if (m_enabled) m_saveAllowed.insert({windowStateKey(m_window), WindowStateScope::self()->current()}, true);
         m_retryTimer.stop();
         m_prepareRetryTimer.stop();
         releaseVisibilityGuard();
@@ -575,8 +577,7 @@ private slots:
             return;
         }
         bool workspaceAvailable = true;
-        const bool newPlacement = !m_keepKWinPlacement && applyKWinPlacementForAdditionalWindow(&workspaceAvailable);
-        const bool keepPlacement = m_keepKWinPlacement || newPlacement;
+        const bool keepPlacement = m_keepKWinPlacement || applyKWinPlacementForAdditionalWindow(&workspaceAvailable);
         if (!workspaceAvailable) {
             retry();
             return;
@@ -585,9 +586,6 @@ private slots:
         const auto inheritedSize = siblingNormalSize();
         if (keepPlacement && inheritedSize.isEmpty()) return;
         refreshState();
-        // Reapply the grant after a late tag change only on the initial placement.
-        // A retry may be running under a different screen configuration.
-        if (newPlacement) m_saveAllowed.insert(m_stateScope, true);
         if (m_state.isEmpty() && inheritedSize.isEmpty()) return;
         auto state = keepPlacement || m_state.isEmpty() ? captureWindowState(m_window) : m_state;
         if (keepPlacement) state.insert("keepKWinPlacement", true);
@@ -599,7 +597,7 @@ private slots:
         QScopedValueRollback restoring(m_restoring, true);
         const auto result = restoreWindowStateImmediately(m_decoration, restorationRequest(state));
         if (result == WindowRestoreResult::Succeeded) {
-            m_saveAllowed.insert(m_stateScope, true);
+            m_saveAllowed.insert({m_stateKey, m_stateScope}, true);
             updateTile();
             const auto tile = state.value("tile").toMap();
             m_customQuickTile = m_restoreWindowTiling && tile.value("kind") == QLatin1String("quick") ? tile : QVariantMap();
@@ -646,7 +644,9 @@ private:
             // A sibling may become visible after desktop preparation started.
             undoPreparation();
             if (m_restoreStarted) {
-                m_saveAllowed.insert(WindowStateScope::self()->current(), true);
+                // A sibling may first appear during a retry under a different configuration.
+                if (m_initialPlacement == SaveKey{windowStateKey(m_window), WindowStateScope::self()->current()})
+                    m_saveAllowed.insert(m_initialPlacement, true);
                 Q_EMIT restorationStopped();
             }
             return true;
@@ -680,42 +680,37 @@ private:
             m_prepared = false;
             m_prepareFailed = false;
             m_state.clear();
-            // KWin placement can grant permission before the first key is set.
-            if (!m_stateKey.isEmpty() && m_stateKey != key) m_saveAllowed.clear();
             m_stateScope = scope;
             m_stateKey = key;
         }
         if (m_state.isEmpty()) m_state = readCurrentWindowState(key, scope);
-        if (!m_saveAllowed.contains(scope)) m_saveAllowed.insert(scope, m_state.isEmpty());
+        const SaveKey id{key, scope};
+        if (!m_saveAllowed.contains(id)) m_saveAllowed.insert(id, m_state.isEmpty());
     }
-    void rememberSavePermission(const QString &scope)
+    bool rememberSavePermission(const QString &key, const QString &scope)
     {
-        if (!m_saveAllowed.contains(scope)) {
-            m_saveAllowed.insert(scope, readCurrentWindowState(windowStateKey(m_window), scope).isEmpty());
-        }
-    }
-    bool canSave(const QString &scope)
-    {
-        if (SettingsProvider::self()->rememberWindowPositionsEnabled()) return false;
-        // Preserve an existing placement if startup restoration failed or is
-        // still waiting for the script. New states and explicit user moves or
-        // resizes remain writable; use the same policy for topology snapshots.
-        rememberSavePermission(scope);
-        // Other windows sharing this identity may have saved since we opened.
-        // Protect only the state we encountered, not their subsequent writes.
-        return m_saveAllowed.value(scope);
+        // Preserve the decision made when this identity entered the configuration,
+        // even if a sibling has since written its own placement.
+        const SaveKey id{key, scope};
+        const auto it = m_saveAllowed.constFind(id);
+        if (it != m_saveAllowed.cend()) return it.value();
+        const bool allowed = readCurrentWindowState(key, scope).isEmpty();
+        m_saveAllowed.insert(id, allowed);
+        return allowed;
     }
     void saveState(const QString &scope, const QVariantMap &state, bool sync = true)
     {
-        if (canSave(scope)) writeWindowState(windowStateKey(m_window), state, scope, sync);
+        if (SettingsProvider::self()->rememberWindowPositionsEnabled()) return;
+        const auto key = windowStateKey(m_window);
+        if (rememberSavePermission(key, scope)) writeWindowState(key, state, scope, sync);
     }
     void saveUserPlacementInPreviousScope(const QVariantMap &state, bool sync = true)
     {
-        if (!m_userAdjustedAfterRemoval || m_previousScope.isEmpty()
+        if (m_adjustedWindowKey.isEmpty() || m_previousScope.isEmpty() || m_adjustedWindowKey != windowStateKey(m_window)
             || !m_previousOutputs.contains(state.value("outputName").toString())) return;
         // This deliberate placement also authorizes the preceding configuration;
         // unrelated configurations remain protected.
-        m_saveAllowed.insert(m_previousScope, true);
+        m_saveAllowed.insert({windowStateKey(m_window), m_previousScope}, true);
         // Keep the current output origin: restoration translates this position
         // if the surviving screen returns to a different place in the old layout.
         saveState(m_previousScope, state, sync);
@@ -786,10 +781,12 @@ private:
     bool m_restoreStarted = false;
     bool m_keepKWinPlacement = false;
     // New states are writable; existing ones need a successful restore or a user move.
-    QHash<QString, bool> m_saveAllowed;
+    using SaveKey = QPair<QString, QString>; // Window state key and configuration scope.
+    SaveKey m_initialPlacement;
+    QHash<SaveKey, bool> m_saveAllowed;
     QString m_previousScope;
     QStringList m_previousOutputs;
-    bool m_userAdjustedAfterRemoval = false;
+    QString m_adjustedWindowKey;
     bool m_restoreCancelled = false;
     QTimer m_retryTimer;
     bool m_prepared = false;
