@@ -9,6 +9,40 @@ class MenuTextRendererTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void backgroundFormats()
+    {
+        Material::SubpixelTextRenderer renderer;
+        QImage pattern(251, 61, QImage::Format_RGB32);
+        for (int y = 0; y < pattern.height(); ++y) {
+            for (int x = 0; x < pattern.width(); ++x) {
+                pattern.setPixel(x, y, qRgb(x, 4 * y, 255 - x));
+            }
+        }
+
+        // RGB888 uses the generic pixel reader and padded rows.
+        QImage reference;
+        for (auto format : {QImage::Format_RGB888, QImage::Format_ARGB32_Premultiplied,
+                            QImage::Format_ARGB32, QImage::Format_RGB32, QImage::Format_RGBA8888}) {
+            QImage target = pattern.convertToFormat(format);
+            QPainter painter(&target);
+            painter.setFont(QFont(QStringLiteral("DejaVu Sans"), 12));
+            painter.translate(13, 7);
+            if (!renderer.draw(painter, QRectF(5, 3, 195, 40), QStringLiteral("File && Edit"))) {
+                if (reference.isNull()) {
+                    QSKIP("Subpixel masks unavailable");
+                }
+                QFAIL("Unexpected fallback for opaque background");
+            }
+            painter.end();
+            if (reference.isNull()) {
+                reference = target.convertToFormat(QImage::Format_RGB32);
+                QVERIFY(reference != pattern);
+            } else {
+                QCOMPARE(target.convertToFormat(QImage::Format_RGB32), reference);
+            }
+        }
+    }
+
     void sharedGlyphs()
     {
         using Renderer = Material::SubpixelTextRenderer;

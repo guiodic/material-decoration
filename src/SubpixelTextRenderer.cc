@@ -180,6 +180,10 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
     }
     result.fill(Qt::transparent);
     const QPointF center = deviceCenter - area.topLeft();
+    // QRgb matches the native word layout of these formats only.
+    const auto format = target.format();
+    const bool direct = format == QImage::Format_ARGB32_Premultiplied || format == QImage::Format_ARGB32
+        || format == QImage::Format_RGB32;
     const QRgb color = painter.pen().color().rgba();
     const auto blend = [alpha = qAlpha(color)](int bg, int fg, int coverage) {
         // Both coverage and foreground alpha are in [0, 255].
@@ -190,6 +194,9 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
         const QPoint pos = (center + glyph.offset).toPoint();
         const QRect ink = glyph.mask.rect().translated(pos).intersected(result.rect());
         for (int y = ink.top(); y <= ink.bottom(); ++y) {
+            const auto *background = direct
+                ? reinterpret_cast<const QRgb *>(target.constScanLine(area.top() + y)) + area.left()
+                : nullptr;
             auto *row = reinterpret_cast<QRgb *>(result.scanLine(y));
             const auto *mask = reinterpret_cast<const QRgb *>(glyph.mask.constScanLine(y - pos.y()));
             for (int x = ink.left(); x <= ink.right(); ++x) {
@@ -197,7 +204,10 @@ bool SubpixelTextRenderer::draw(QPainter &painter, const QRectF &rect, const QSt
                 if (!(m & 0x00ffffff)) {
                     continue;
                 }
-                const QRgb bg = row[x] ? row[x] : target.pixel(area.left() + x, area.top() + y);
+                QRgb bg = row[x];
+                if (!bg) {
+                    bg = background ? background[x] : target.pixel(area.left() + x, area.top() + y);
+                }
                 if (qAlpha(bg) != 255) {
                     return false;
                 }
