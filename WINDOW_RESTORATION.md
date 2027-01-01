@@ -14,33 +14,34 @@ tags share the same state.
 for display and virtual-desktop configurations. Version 4 identifies a layout by the sorted logical
 screen rectangles, the primary flag on each rectangle, and the virtual desktop
 UUIDs and grid dimensions. KWin's first screen in `screenOrder` is primary.
-Changing the primary creates a distinct layout. Reordering secondary screens
+Changing the primary between distinct rectangles creates a new layout. Reordering secondary screens
 does not. Connector names, monitor hardware, explicit scale, desktop names and
 the active desktop are excluded. Scaling can still change logical geometry.
 
-**Select the saved position.** An exact v4 entry takes precedence. The script
-matches the destination by its logical origin (`outputOrigin`). The saved
+**Select the saved position.** A valid exact v4 entry takes precedence. The script
+matches the destination by its logical origin (`outputOrigin`). For screens
+sharing an origin, Material also records dimensions and primary status. If the
+destination remains ambiguous, KWin's screen choice takes precedence. The saved
 position is relative to the source origin (`outputPosition`) when translated
 to the destination. These origins can differ after a manual move following
 disconnection. A connector rename does not redirect an exact v4 placement.
 
-If an exact entry is absent, Material tries the two v3 hashes for the current
+If an exact entry is absent or invalid, Material tries the two v3 hashes for the current
 configuration, first with connector names and scale, then also with manufacturer,
 model and serial number (release 26.12.29). Both require matching old identifiers.
 The first valid match is converted directly to v4 using today's primary because
 v3 did not record that role. The old entry is removed only after a successful
 sync. Other configurations are migrated when encountered.
 
-**Changing the screen count.** If neither exact nor migrated data is available
+**Primary screen fallback.** If neither exact nor migrated data is available
 when opening a window, Material checks one reference per application, tag and
 virtual desktop configuration under `LastPrimary`. A save on the primary records
-the layout and screen count. A subsequent save on a secondary clears the
-reference. If the count differs and the current primary is known, the window
-can reopen at the same offset on that primary. The normal screen preference,
+the layout. A subsequent save on a secondary clears the reference.
+The window can reopen at the same offset on the current primary whenever
+that screen is known, including after a primary swap or resolution change. The normal screen preference,
 work-area limits and tiling rules still apply. A lookup alone does not save a
-new placement. A primary swap with the same screen count never triggers this
-fallback. No historical layouts are scanned and already open windows are not
-moved by this lookup.
+new placement. Material neither scans historical layouts nor moves open windows
+during this lookup.
 
 State is written synchronously when a window closes and before configuration
 changes relocate windows. Configuration snapshots collect all window states

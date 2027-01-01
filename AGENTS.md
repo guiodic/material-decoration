@@ -142,6 +142,9 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
 - Use the application ID and Wayland tag together for saved positions and additional-window placement. Distinct tags have independent positions. Recalculate save permissions if either identifier changes during startup.
 - Wayland-only (excluded on X11/XWayland) and requires the `material-tiling` KWin script.
 - Persists JSON state in `$XDG_STATE_HOME/material-window-staterc`.
+- Identify v4 layouts by logical screen rectangles, primary status (first in `screenOrder`), desktop UUIDs and grid. Ignore connector names, hardware identity, explicit scale and secondary order.
+- Prefer exact v4 entries. Try connector-based and then hardware-specific v3 hashes. Remove a migrated entry only after a successful sync.
+- Preserve the source origin (`outputPosition`) and destination origin (`outputOrigin`). Fall back to the current primary only if the last save for the same app, tag and desktop configuration was on the primary.
 - Automatically suspends when KWin's `rememberwindowpositionsEnabled` plugin is active (`kwinrc` -> `Plugins`).
 - Read `WINDOW_RESTORATION.md` before changing `src/WindowState*`, `src/WindowStateScope*`, or restoration logic in `main.js`, and verify with `windowstate` and `tilingscript`.
 
@@ -157,6 +160,7 @@ Keep these stable unless explicitly asked to change them:
 - KWin script ID: `material-tiling` (`scripts/material-tiling/metadata.json`)
 
 ## Git & Change Hygiene
+- Before finishing a change, check whether it affects these instructions. Update `AGENTS.md` only when the guidance would otherwise be incomplete or outdated.
 
 - Keep edits minimal and scoped to the task; avoid unrelated formatting churn.
 - Add or update targeted tests in `tests/` for behavioral changes and note in your summary if any test could not be run (e.g., missing `dbus-run-session`, `Qt6Svg`, `node`, or a Wayland compositor).

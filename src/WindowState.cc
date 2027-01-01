@@ -253,7 +253,8 @@ QVariantMap captureWindowState(const QObject *window)
         state.insert("outputName", output->property("name").toString());
         const auto origin = position(output->property("geometry"));
         state.insert("outputPosition", origin);
-        state.insert("outputOrigin", origin);
+        const auto destination = WindowStateScope::self()->origin(output->property("name").toString());
+        state.insert("outputOrigin", destination.contains("width") ? destination : origin);
     }
     const auto tile = windowTile(window);
     if (!tile.isEmpty()) state.insert("tile", tile);
@@ -273,7 +274,6 @@ static bool storeWindowState(const QString &key, const QVariantMap &state, const
         auto last = KConfigGroup(config, key).group("LastPrimary").group(tracker->desktopScope());
         if (!tracker->primaryOrigin().isEmpty() && saved.value("outputOrigin").toMap() == tracker->primaryOrigin()) {
             last.writeEntry("Scope", scope);
-            last.writeEntry("Count", tracker->screenCount());
         } else {
             last.deleteGroup();
         }
@@ -301,7 +301,8 @@ QVariantMap readCurrentWindowState(const QString &key, const QString &scope, boo
     const auto config = stateConfig();
     const auto app = KConfigGroup(config, key);
     const auto groups = app.group("Configurations");
-    if (groups.group(scope).hasKey("State")) return readWindowState(key, scope);
+    const auto exact = readWindowState(key, scope);
+    if (!exact.isEmpty()) return exact;
 
     // Try the connector-based v3 key before the older hardware-specific one.
     for (bool physical : {false, true}) {
@@ -316,6 +317,7 @@ QVariantMap readCurrentWindowState(const QString &key, const QString &scope, boo
         state.insert("outputOrigin", origin);
         const auto saved = positionState(state);
         if (saved.isEmpty()) continue;
+        // The competing KWin script suspends all Material writes, including migration.
         if (!SettingsProvider::self()->rememberWindowPositionsEnabled()
             && storeWindowState(key, saved, scope, true, false) && groups.group(scope).hasKey("State")) {
             legacy.deleteEntry("State");
@@ -328,12 +330,11 @@ QVariantMap readCurrentWindowState(const QString &key, const QString &scope, boo
     if (!allowFallback || primary.isEmpty()) return {};
     const auto last = app.group("LastPrimary").group(tracker->desktopScope());
     const auto previous = last.readEntry("Scope", QString());
-    const int count = last.readEntry("Count", 0);
-    if (previous.isEmpty() || previous == scope || count <= 0 || count == tracker->screenCount()) return {};
+    if (previous.isEmpty() || previous == scope) return {};
     auto saved = readWindowState(key, previous);
     if (!validPosition(saved.value("outputPosition").toMap())) return {};
     saved.insert("outputOrigin", primary);
-    saved.insert("outputName", tracker->outputAt(primary));
+    saved.insert("outputName", tracker->primaryName());
     return saved;
 }
 
@@ -397,7 +398,7 @@ public:
             saveUserPlacementInPreviousScope(state, false);
             const auto origin = origins.value(state.value("outputName").toString()).toMap();
             if (!origin.isEmpty()) {
-                state.insert("outputPosition", origin);
+                state.insert("outputPosition", QVariantMap{{"x", origin.value("x")}, {"y", origin.value("y")}});
                 state.insert("outputOrigin", origin);
             }
             saveState(oldScope, state, false);

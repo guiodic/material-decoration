@@ -42,7 +42,7 @@ QVariantMap configuration(const QObject *workspace)
             {"columns", workspace->property("desktopGridWidth").toInt()}, {"rows", workspace->property("desktopGridHeight").toInt()}};
 }
 
-QVariantMap workspacePrimary(const QObject *workspace)
+QString workspacePrimary(const QObject *workspace)
 {
     const auto screens = workspace->property("screens").toList();
     const auto order = workspace->property("screenOrder").toList();
@@ -50,11 +50,10 @@ QVariantMap workspacePrimary(const QObject *workspace)
     if (!primary || !std::any_of(screens.begin(), screens.end(), [primary](const QVariant &v) {
             return v.value<QObject *>() == primary;
         })) return {};
-    const auto rect = windowRectangle(primary->property("geometry"));
-    return {{"x", rect.value("x")}, {"y", rect.value("y")}};
+    return primary->property("name").toString();
 }
 
-QVariantMap displayContext(QVariantMap context, const QVariantMap &primary, bool connector)
+QVariantMap displayContext(QVariantMap context, const QString &primary, bool connector)
 {
     if (context.isEmpty()) return {};
     auto screens = context.value("screens").toList();
@@ -62,9 +61,9 @@ QVariantMap displayContext(QVariantMap context, const QVariantMap &primary, bool
         auto row = value.toMap();
         for (const char *field : {"manufacturer", "model", "serialNumber"}) row.remove(QLatin1String(field));
         if (!connector) {
-            row.remove("name");
+            const auto name = row.take("name").toString();
             row.remove("scale");
-            row.insert("primary", !primary.isEmpty() && row.value("x") == primary.value("x") && row.value("y") == primary.value("y"));
+            row.insert("primary", !primary.isEmpty() && name == primary);
         }
         value = row;
     }
@@ -75,7 +74,7 @@ QVariantMap displayContext(QVariantMap context, const QVariantMap &primary, bool
                 const double x = left.value(QLatin1String(field)).toDouble(), y = right.value(QLatin1String(field)).toDouble();
                 if (x != y) return x < y;
             }
-            return false;
+            return left.value("primary").toBool() < right.value("primary").toBool();
         });
     }
     context.insert("screens", screens);
@@ -134,7 +133,7 @@ void WindowStateScope::release()
     m_scope.clear();
     m_legacyScope.clear();
     m_connectorScope.clear();
-    m_primaryOrigin.clear();
+    m_primaryName.clear();
     m_desktopScope.clear();
     m_legacyContext.clear();
     m_origins.clear();
@@ -193,7 +192,7 @@ void WindowStateScope::watchOutputs()
 void WindowStateScope::orderChanged()
 {
     // Reordering secondary screens alone must not snapshot live windows.
-    if (m_wrapper && workspacePrimary(m_wrapper) != m_primaryOrigin) changing();
+    if (m_wrapper && workspacePrimary(m_wrapper) != m_primaryName) changing();
 }
 
 void WindowStateScope::changing()
@@ -209,18 +208,31 @@ void WindowStateScope::changed()
 {
     if (!m_wrapper) return;
     m_legacyContext = configuration(m_wrapper);
-    m_primaryOrigin = workspacePrimary(m_wrapper);
+    m_primaryName = workspacePrimary(m_wrapper);
     auto desktops = m_legacyContext;
     desktops.remove("screens");
     m_desktopScope = signature(desktops);
     const auto previousScope = m_scope;
-    m_scope = signature(displayContext(m_legacyContext, m_primaryOrigin, false));
+    m_scope = signature(displayContext(m_legacyContext, m_primaryName, false));
     m_legacyScope.clear();
     m_connectorScope.clear();
     m_origins.clear();
-    for (const auto &value : m_legacyContext.value("screens").toList()) {
+    const auto screens = m_legacyContext.value("screens").toList();
+    for (const auto &value : screens) {
         const auto row = value.toMap();
-        m_origins.insert(row.value("name").toString(), QVariantMap{{"x", row.value("x")}, {"y", row.value("y")}});
+        const auto name = row.value("name").toString();
+        QVariantMap origin{{"x", row.value("x")}, {"y", row.value("y")}};
+        // Only overlapping outputs need extra information to resolve the destination.
+        for (const auto &other : screens) {
+            const auto candidate = other.toMap();
+            if (candidate.value("name") == name || candidate.value("x") != origin.value("x")
+                || candidate.value("y") != origin.value("y")) continue;
+            origin.insert("width", row.value("width"));
+            origin.insert("height", row.value("height"));
+            if (!m_primaryName.isEmpty()) origin.insert("primary", name == m_primaryName);
+            break;
+        }
+        m_origins.insert(name, origin);
     }
     m_changing = false;
     watchOutputs();

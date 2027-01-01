@@ -20,10 +20,9 @@ public:
     QString current();
     QString legacyFor(const QString &scope, bool physical = true);
     QString desktopScope() const { return m_desktopScope; }
-    int screenCount() const { return m_origins.size(); }
-    QVariantMap primaryOrigin() const { return m_primaryOrigin; }
+    QVariantMap primaryOrigin() const { return m_primaryName.isEmpty() ? QVariantMap{} : origin(m_primaryName); }
     QVariantMap origin(const QString &name) const { return m_origins.value(name).toMap(); }
-    QString outputAt(const QVariantMap &origin) const { return m_origins.key(origin); }
+    QString primaryName() const { return m_primaryName; }
     void retain();
     void release();
 
@@ -47,7 +46,7 @@ private:
     QString m_legacyScope;
     QString m_connectorScope;
     QString m_desktopScope;
-    QVariantMap m_primaryOrigin;
+    QString m_primaryName;
     QVariantMap m_legacyContext;
     QVariantMap m_origins;
     bool m_changing = false;

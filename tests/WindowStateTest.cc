@@ -2254,6 +2254,30 @@ private slots:
         QCOMPARE(tracker->current(), scope);
         QCOMPARE(tracker->legacyFor(scope), Material::windowConfigurationScope(&workspace, true));
     }
+    void sharedScreenOrigin() {
+        ScopeWorkspace workspace;
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QObject a, b;
+        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0, 0, 1280, 800));
+        b.setProperty("name", "B"); b.setProperty("geometry", QRect(0, 0, 1920, 1080));
+        const auto screens = QVariant::fromValue(QList<QObject *>{&a, &b});
+        workspace.setProperty("screens", screens);
+        workspace.setProperty("screenOrder", screens);
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        const auto scope = tracker->current();
+        KWin::WaylandWindow window;
+        setup(window, "org.example.SharedOrigin");
+        window.setProperty("output", QVariant::fromValue(&b));
+        const auto saved = Material::captureWindowState(&window);
+        QCOMPARE(saved.value("outputOrigin").toMap(), tracker->origin("B"));
+        QVERIFY(tracker->origin("B") != tracker->primaryOrigin());
+        workspace.setProperty("screenOrder", QVariant::fromValue(QList<QObject *>{&b, &a}));
+        Q_EMIT workspace.screenOrderChanged();
+        QTRY_VERIFY(tracker->current() != scope);
+        QCOMPARE(tracker->primaryOrigin().value("width").toInt(), 1920);
+    }
     void primaryOrderAndFallback() {
         ScopeWorkspace workspace;
         QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
@@ -2287,12 +2311,23 @@ private slots:
         Q_EMIT workspace.screenOrderChanged();
         QCOMPARE(snapshots.size(), 1);
         QTRY_VERIFY(tracker->current() != scope);
-        QVERIFY(Material::readCurrentWindowState(key, tracker->current(), true).isEmpty());
+        const auto swapped = Material::readCurrentWindowState(key, tracker->current(), true);
+        QCOMPARE(swapped.value("position"), state.value("position"));
+        QCOMPARE(swapped.value("outputName").toString(), "B");
+        QCOMPARE(swapped.value("outputOrigin").toMap().value("x").toInt(), 0);
+        QCOMPARE(swapped.value("outputPosition").toMap().value("x").toInt(), 1280);
+        QVERIFY(Material::readCurrentWindowState(key + "-secondary", tracker->current(), true).isEmpty());
+        QVERIFY(Material::readWindowState(key, tracker->current()).isEmpty());
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&b}));
         QVERIFY(QMetaObject::invokeMethod(tracker, "changed", Qt::DirectConnection));
         const auto single = tracker->current();
         QVERIFY(Material::readCurrentWindowState(key + "-secondary", single, true).isEmpty());
+        auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+        auto exact = KConfigGroup(config, key).group("Configurations").group(single);
+        exact.writeEntry("State", QByteArray("{broken"));
+        QVERIFY(MaterialTest::syncConfig(config));
         const auto fallback = Material::readCurrentWindowState(key, single, true);
+        QCOMPARE(fallback.value("position"), state.value("position"));
         QCOMPARE(fallback.value("outputOrigin").toMap().value("x").toInt(), 0);
         QCOMPARE(fallback.value("outputPosition").toMap().value("x").toInt(), 1280);
         QVERIFY(Material::readWindowState(key, single).isEmpty());
@@ -2332,7 +2367,9 @@ private slots:
         groups.group(legacy).writeEntry("State", json);
         QVERIFY(MaterialTest::syncConfig(config));
         QVERIFY(Material::readWindowState(key, scope).isEmpty());
+        if (physical) groups.group(scope).writeEntry("State", QByteArray(R"({"version":4,"position":{"x":1}})"));
         const auto migrated = Material::readCurrentWindowState(key, scope);
+        QCOMPARE(migrated.value("position"), old.value("position"));
         QCOMPARE(migrated.value("version").toInt(), 4);
         QCOMPARE(migrated.value("outputOrigin"), old.value("outputPosition"));
         QCOMPARE(Material::readWindowState(key, scope), migrated);

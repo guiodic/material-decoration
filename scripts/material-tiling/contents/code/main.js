@@ -276,14 +276,22 @@ var materialTiling;
     function matchesSavedScreen(screen, state) {
         const origin = state.outputOrigin;
         if (state.version === 3) return screen.name === state.outputName;
-        return !!origin && screen.geometry.x === origin.x && screen.geometry.y === origin.y;
+        if (!origin || screen.geometry.x !== origin.x || screen.geometry.y !== origin.y) return false;
+        if (origin.width !== undefined && (screen.geometry.width !== origin.width || screen.geometry.height !== origin.height)) return false;
+        if (origin.primary === undefined) return true;
+        const primary = workspace.screenOrder && workspace.screenOrder[0];
+        return !!primary && (screen === primary) === origin.primary;
+    }
+
+    function savedScreen(state) {
+        const matches = workspace.screens.filter(function (screen) { return matchesSavedScreen(screen, state); });
+        // Older v4 entries can lack the dimensions and role of overlapping screens.
+        return matches.length === 1 ? matches[0] : null;
     }
 
     function restorationOutput(target, state) {
-        const screens = workspace.screens;
-        const saved = state.rememberScreen !== false &&
-            screens.find(function (screen) { return matchesSavedScreen(screen, state); });
-        return saved || target.output || screens[0];
+        const saved = state.rememberScreen !== false && savedScreen(state);
+        return saved || target.output || workspace.screens[0];
     }
 
     function restorationDesktop(target, output) {
@@ -443,7 +451,7 @@ var materialTiling;
 
     function matchesWindowState(target, state) {
         const saved = state.tile, output = target.output;
-        if (!saved || !["quick", "custom"].includes(saved.kind) || !output || !matchesSavedScreen(output, state) ||
+        if (!saved || !["quick", "custom"].includes(saved.kind) || !output || savedScreen(state) !== output ||
             target.onAllDesktops !== state.onAllDesktops) return false;
         const ids = Array.from(target.desktops, function (desktop) { return desktop.id; }).sort();
         if (ids.join() !== Array.from(state.desktopIds).sort().join()) return false;

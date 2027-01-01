@@ -356,6 +356,22 @@ for (const extra of [{}, {desktopIds: ['removed']}, {onAllDesktops: true}]) {
     assert.equal(f.target.desktops[0], f.workspace.currentDesktop);
     assert.equal(f.workspace.lastClientAreaOutput, f.output);
 }
+{
+    const f = fixture();
+    f.workspace.screens.unshift({name: 'Other', geometry: {...f.output.geometry}});
+    f.target.maximizeMode = 3;
+    assert.equal(f.restoreImmediately(savedState()), true);
+    assert.equal(f.target.output, f.output, 'ambiguous old origins must preserve KWin’s screen choice');
+}
+for (const width of [1280, 1920]) {
+    const f = fixture();
+    const primary = {name: 'Renamed', geometry: {x: 0, y: 0, width, height: 800}};
+    f.workspace.screens.push(primary);
+    f.workspace.screenOrder = [primary, f.output];
+    f.target.maximizeMode = 3;
+    assert.equal(f.restoreImmediately(savedState({outputOrigin: {...primary.geometry, primary: true}})), true);
+    assert.equal(f.target.output, primary, 'shared origins must respect the primary role');
+}
 for (const mode of ['maximized', 'fullscreen', 'tiled']) {
     const f = fixture();
     const original = {...f.target.frameGeometry};
