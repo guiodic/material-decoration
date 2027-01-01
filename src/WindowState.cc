@@ -728,7 +728,10 @@ private:
         }
         if (m_state.isEmpty()) m_state = readCurrentWindowState(key, scope, true);
         const SaveKey id{key, scope};
-        if (!m_saveAllowed.contains(id)) m_saveAllowed.insert(id, m_state.isEmpty());
+        // scopeChanged may have allowed saving before we found a primary fallback.
+        // Protect the pending restore until it succeeds or the user moves the window.
+        if (!m_keepKWinPlacement && !m_state.isEmpty()) m_saveAllowed.insert(id, false);
+        else if (!m_saveAllowed.contains(id)) m_saveAllowed.insert(id, m_state.isEmpty());
     }
     bool rememberSavePermission(const QString &key, const QString &scope)
     {

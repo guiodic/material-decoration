@@ -2383,6 +2383,65 @@ private slots:
         QCOMPARE(Material::readCurrentWindowState(key, scope).value("position").toMap().value("x").toInt(), 200);
         QVERIFY(groups.group(legacy).hasKey("State"));
     }
+    void primarySwapDuringStartup_data() {
+        QTest::addColumn<bool>("success");
+        QTest::addColumn<bool>("manual");
+        QTest::newRow("failed") << false << false;
+        QTest::newRow("manual-after-failure") << false << true;
+        QTest::newRow("successful") << true << false;
+    }
+    void primarySwapDuringStartup() {
+        QFETCH(bool, success);
+        QFETCH(bool, manual);
+        ScopeWorkspace workspace;
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QScopedValueRollback available(immediateAvailable, true);
+        QScopedValueRollback restored(immediateSucceeds, success);
+        QObject a, b;
+        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0, 0, 1280, 800));
+        b.setProperty("name", "B"); b.setProperty("geometry", QRect(1280, 0, 1280, 800));
+        const auto screens = QVariant::fromValue(QList<QObject *>{&a, &b});
+        workspace.setProperty("screens", screens);
+        workspace.setProperty("screenOrder", screens);
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        KWin::WaylandWindow window;
+        setup(window, "org.example.Swap." + QUuid::createUuid().toString());
+        window.setProperty("output", QVariant::fromValue(&a));
+        const auto key = Material::windowStateKey(&window);
+        const auto before = tracker->current();
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), before));
+        const auto original = Material::readWindowState(key, before);
+        MaterialTest::Bridge bridge;
+        StateDecoration decoration(&window, &bridge);
+        Material::configureWindowState(&decoration, true);
+        workspace.setProperty("screenOrder", QVariant::fromValue(QList<QObject *>{&b, &a}));
+        Q_EMIT workspace.screenOrderChanged();
+        QTRY_VERIFY(tracker->current() != before);
+        const auto after = tracker->current();
+        window.setProperty("output", QVariant::fromValue(&b));
+        window.setProperty("frameGeometry", QRectF(1500, 90, 640, 480));
+        const auto requests = immediateRequests.size();
+        window.map();
+        QCOMPARE(immediateRequests.size(), requests + 1);
+        QCOMPARE(immediateRequests.last().value("outputName").toString(), "B");
+        if (manual) {
+            window.startInteraction();
+            window.setProperty("frameGeometry", QRectF(1600, 100, 640, 480));
+            window.stepInteraction();
+            window.finishInteraction();
+        }
+        window.close();
+        QCOMPARE(Material::readWindowState(key, before), original);
+        const auto saved = Material::readWindowState(key, after);
+        if (success || manual) {
+            QCOMPARE(saved.value("position").toMap().value("x").toInt(), manual ? 1600 : 1500);
+        } else {
+            QVERIFY(saved.isEmpty());
+            QCOMPARE(Material::readCurrentWindowState(key, after, true).value("position"), original.value("position"));
+        }
+    }
     void reloadsStateWhenOpeningConfigurationChanges_data() {
         QTest::addColumn<int>("phase");
         QTest::addColumn<bool>("hasState");
