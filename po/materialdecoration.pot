@@ -953,3 +953,11 @@ msgstr ""
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr ""
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr ""
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr ""

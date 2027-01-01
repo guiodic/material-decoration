@@ -19,6 +19,7 @@
 
 // own
 #include "AppMenuButton.h"
+#include "SubpixelTextRenderer.h"
 
 // Qt
 #include <QAction>
@@ -60,6 +61,7 @@ private:
 
     QPointer<QAction> m_action;
     QString m_text;
+    SubpixelTextRenderer m_renderer;
 };
 
 } // namespace Material

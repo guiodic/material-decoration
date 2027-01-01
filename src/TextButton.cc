@@ -61,6 +61,9 @@ void TextButton::paintIcon(QPainter *painter, const QRectF &iconRect, const Pixe
     // Keep fractional positioning in the transform, outside Qt's text layout.
     painter->translate(snappedRect.topLeft());
     const QRectF textRect(QPointF(), snappedRect.size());
+    if (!isAltPressed && deco->m_internalSettings->useSystemAntialiasing() && m_renderer.draw(*painter, textRect, m_text)) {
+        return;
+    }
     painter->drawText(textRect, mnemonicFlag | Qt::AlignCenter | Qt::TextSingleLine, m_text);
 }
 

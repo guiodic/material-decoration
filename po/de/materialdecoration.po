@@ -915,3 +915,11 @@ msgstr "Material konnte das Fenster-Tag nicht prüfen. Sie können es manuell ei
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Material dekoriert dieses Fenster derzeit nicht. Die Regel gilt nur, wenn Material das Fenster dekoriert."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Systemeinstellungen für Kantenglättung verwenden"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Gilt für den Fenstertitel und die Menüeinträge. Bei deaktivierter Option verwendet Qt die übliche Textdarstellung."

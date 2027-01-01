@@ -58,6 +58,10 @@
             <default>239, 240, 241</default>
         </entry>
 
+        <entry name="UseSystemAntialiasing" type="Bool">
+            <default>true</default>
+        </entry>
+
         <!-- title alignment -->
         <entry name="TitleAlignment" type="Enum">
             <choices>

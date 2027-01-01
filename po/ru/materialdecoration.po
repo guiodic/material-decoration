@@ -1041,3 +1041,11 @@ msgstr "Не удалось проверить метку окна с помощ
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Сейчас окно не оформлено с помощью Material. Правило действует только для окон с оформлением Material."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Использовать системные параметры сглаживания"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Применяется к заголовку окна и пунктам меню. Если параметр отключён, Qt отображает текст обычным способом."

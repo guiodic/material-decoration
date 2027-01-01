@@ -932,3 +932,11 @@ msgstr "Material n’a pas pu vérifier l’étiquette de la fenêtre. Vous pouv
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Material ne décore pas cette fenêtre. La règle ne s’applique que lorsque Material la décore."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Utiliser les paramètres d’anticrénelage du système"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "S’applique au titre de la fenêtre et aux libellés du menu. Si cette option est désactivée, Qt affiche le texte comme d’habitude."

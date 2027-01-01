@@ -107,6 +107,7 @@ set (decoration_SRCS
     PixelSnapper.cc
     SearchButton.cc
     TextButton.cc
+    SubpixelTextRenderer.cc
     DrawHelper.cc
     TilingPopup.cc
     TilingZoneButton.cc

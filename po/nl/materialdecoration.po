@@ -921,3 +921,11 @@ msgstr "Material kon de venstertag niet controleren. U kunt deze handmatig invoe
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Material verzorgt de decoratie van dit venster momenteel niet. De regel geldt alleen wanneer Material het venster decoreert."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Systeeminstellingen voor anti-aliasing gebruiken"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Geldt voor de venstertitel en de menuteksten. Als deze optie is uitgeschakeld, geeft Qt de tekst op de gebruikelijke manier weer."

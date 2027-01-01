@@ -909,3 +909,11 @@ msgstr "Material 无法检查窗口标签。您可以手动输入。"
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "此窗口当前未使用 Material 窗口装饰。仅当窗口使用 Material 装饰时，此规则才会生效。"
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "使用系统抗锯齿设置"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "应用于窗口标题和菜单标签。禁用后，Qt 将以默认方式渲染文本。"

@@ -929,3 +929,11 @@ msgstr "Material non ha potuto verificare il tag della finestra. Puoi inserirlo 
 #: src/kcm/DetectDialog.cc
 msgid "Material is not decorating this window. The rule only applies when Material decorates it."
 msgstr "Questa finestra non è decorata da Material. La regola si applica solo quando Material la decora."
+
+#: src/kcm/config.ui:267
+msgid "Use system antialiasing settings"
+msgstr "Usa le impostazioni di antialiasing del sistema"
+
+#: src/kcm/config.ui:270
+msgid "Applies to the window title and menu labels. When disabled, Qt renders the text as usual."
+msgstr "Si applica al titolo della finestra e alle etichette del menu. Se disattivata, il testo viene disegnato con il metodo standard di Qt."

@@ -23,6 +23,7 @@
 #include "BuildConfig.h"
 #include "AppMenuButtonGroup.h"
 #include "InternalSettings.h"
+#include "SubpixelTextRenderer.h"
 
 // KDecoration
 #include <KDecoration3/Decoration>
@@ -241,6 +242,7 @@ private:
     QColor m_titleBarForegroundColor;
 
     mutable QRectF m_captionRect;
+    mutable SubpixelTextRenderer m_captionRenderer{SubpixelTextRenderer::Role::Caption};
     mutable bool m_captionLimited = false;
     mutable struct {
         QString fullCaption;
