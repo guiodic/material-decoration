@@ -730,11 +730,12 @@ private:
             releaseVisibilityGuard();
             m_prepared = false;
             m_prepareFailed = false;
-            m_state.clear();
+            // Cache an empty lookup too. A retry in the same layout must not
+            // mistake our own startup snapshot for a pre-existing placement.
+            m_state = readCurrentWindowState(key, scope, true);
             m_stateScope = scope;
             m_stateKey = key;
         }
-        if (m_state.isEmpty()) m_state = readCurrentWindowState(key, scope, true);
         const SaveKey id{key, scope};
         // scopeChanged may have allowed saving before we found a primary fallback.
         // Protect the pending restore until it succeeds or the user moves the window.

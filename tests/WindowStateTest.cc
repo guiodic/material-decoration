@@ -1510,14 +1510,15 @@ private slots:
     }
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
-        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
+        for (const auto *scenario : {"snapshot-retry", "matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
                                      "kwin-placement-retry-scope-change", "kwin-placement-retry-late-sibling", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
         QFETCH(QString, scenario);
         QObject output, workspace;
-        if (scenario.startsWith("kwin-placement")) workspace.setProperty("screens", defaultWorkspace.property("screens"));
+        const bool snapshotRetry = scenario == "snapshot-retry";
+        if (snapshotRetry || scenario.startsWith("kwin-placement")) workspace.setProperty("screens", defaultWorkspace.property("screens"));
         QScopedValueRollback restoreWorkspace(testWorkspace, &workspace);
         KWin::WaylandWindow source, target;
         const auto app = "org.example.StateTest.Sibling." + QUuid::createUuid().toString();
@@ -1567,7 +1568,7 @@ private slots:
             workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&source, &extra}));
         }
         const bool keepPlacement = scenario.startsWith("kwin-placement");
-        const bool delayedScript = scenario.startsWith("kwin-placement-retry");
+        const bool delayedScript = snapshotRetry || scenario.startsWith("kwin-placement-retry");
         if (keepPlacement) {
             auto saved = Material::captureWindowState(&target);
             saved.insert("position", QVariantMap{{"x", 999}, {"y", 500}});
@@ -1584,6 +1585,18 @@ private slots:
         stacking.append(QVariant::fromValue<QObject *>(&target));
         workspace.setProperty("stackingOrder", stacking);
         target.map();
+        if (snapshotRetry) {
+            const auto scope = currentScope();
+            const auto key = Material::windowStateKey(&target);
+            QVERIFY(Material::snapshotWindowStates(scope, {}));
+            QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toInt(), 100);
+            const auto calls = immediateCalls;
+            QTRY_VERIFY(immediateCalls > calls);
+            target.setProperty("frameGeometry", QRectF(300, 200, 640, 800));
+            target.close();
+            QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toInt(), 300);
+            return;
+        }
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
             if (lateSibling || scenario == "kwin-placement-retry-scope-change") {
