@@ -155,15 +155,6 @@ msgstr "A consultar as informações da janela no KWin..."
 msgid "(unavailable)"
 msgstr "(indisponível)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"Classe da janela detetada: %1\n"
-"Título da janela detetado: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "Não foi detetada nenhuma janela. Tente novamente."
@@ -193,11 +184,13 @@ msgstr "Detetar as propriedades da janela..."
 msgid "Window Property / Pattern:"
 msgstr "Propriedade da janela / padrão:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "Classe da janela"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

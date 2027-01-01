@@ -155,15 +155,6 @@ msgstr "Inaomba taarifa za dirisha kutoka KWin..."
 msgid "(unavailable)"
 msgstr "(haipatikani)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"Darasa la dirisha lililotambuliwa: %1\n"
-"Kichwa cha dirisha kilichotambuliwa: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "Hakuna dirisha lililogunduliwa. Jaribu tena."
@@ -193,11 +184,13 @@ msgstr "Tambua sifa za dirisha..."
 msgid "Window Property / Pattern:"
 msgstr "Sifa ya dirisha / kiolezo:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "Darasa la Dirisha"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

@@ -156,13 +156,6 @@ msgstr ""
 msgid "(unavailable)"
 msgstr ""
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr ""
@@ -192,11 +185,13 @@ msgstr ""
 msgid "Window Property / Pattern:"
 msgstr ""
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr ""
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

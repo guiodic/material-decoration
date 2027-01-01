@@ -155,15 +155,6 @@ msgstr "Ανάκτηση πληροφοριών παραθύρου από το K
 msgid "(unavailable)"
 msgstr "(μη διαθέσιμο)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"Κλάση παραθύρου που ανιχνεύτηκε: %1\n"
-"Τίτλος παραθύρου που ανιχνεύτηκε: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "Δεν εντοπίστηκε παράθυρο. Δοκιμάστε ξανά."
@@ -193,11 +184,13 @@ msgstr "Ανίχνευση ιδιοτήτων παραθύρου..."
 msgid "Window Property / Pattern:"
 msgstr "Ιδιότητα παραθύρου / μοτίβο:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "Κλάση παραθύρου"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

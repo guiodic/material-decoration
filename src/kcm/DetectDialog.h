@@ -55,6 +55,9 @@ private:
     QCheckBox *m_useTagOrRole = nullptr;
     QString m_tagOrRole;
     bool m_tagLookupFailed = false;
+    QWidget *m_results = nullptr;
+    QLabel *m_classValue = nullptr;
+    QLabel *m_titleValue = nullptr;
     QLabel *m_statusLabel = nullptr;
     QSpinBox *m_delay = nullptr;
     QTimer *m_countdown = nullptr;

@@ -155,15 +155,6 @@ msgstr "جارٍ الاستعلام من KWin عن معلومات النافذة
 msgid "(unavailable)"
 msgstr "(غير متاح)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"فئة النافذة الملتقطة: %1\n"
-"عنوان النافذة الملتقط: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "لم تُكتشف أي نافذة. حاول مرة أخرى."
@@ -193,11 +184,13 @@ msgstr "اكتشاف خصائص النافذة..."
 msgid "Window Property / Pattern:"
 msgstr "خاصية النافذة / النمط:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "فئة النافذة"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

@@ -155,15 +155,6 @@ msgstr "KWin에 창 정보를 요청하는 중..."
 msgid "(unavailable)"
 msgstr "(사용할 수 없음)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"감지한 창 클래스: %1\n"
-"감지한 창 제목: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "창을 감지하지 못했습니다. 다시 시도하십시오."
@@ -193,11 +184,13 @@ msgstr "창 속성 감지..."
 msgid "Window Property / Pattern:"
 msgstr "창 속성 / 패턴:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "창 클래스"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

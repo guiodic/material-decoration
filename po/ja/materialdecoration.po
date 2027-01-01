@@ -155,15 +155,6 @@ msgstr "KWin にウィンドウ情報を問い合わせ中..."
 msgid "(unavailable)"
 msgstr "(利用不可)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"検出したウィンドウクラス: %1\n"
-"検出したウィンドウタイトル: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "ウィンドウが検出されませんでした。もう一度お試しください。"
@@ -193,11 +184,13 @@ msgstr "ウィンドウのプロパティを検出..."
 msgid "Window Property / Pattern:"
 msgstr "ウィンドウのプロパティ / パターン:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "ウィンドウクラス"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"

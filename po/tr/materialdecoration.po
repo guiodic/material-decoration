@@ -155,15 +155,6 @@ msgstr "KWin üzerinden pencere bilgileri sorgulanıyor..."
 msgid "(unavailable)"
 msgstr "(kullanılamıyor)"
 
-#: src/kcm/DetectDialog.cc:83
-#, kde-format
-msgid ""
-"Captured Window Class: %1\n"
-"Captured Window Title: %2"
-msgstr ""
-"Algılanan pencere sınıfı: %1\n"
-"Algılanan pencere başlığı: %2"
-
 #: src/kcm/DetectDialog.cc
 msgid "No window was detected. Try again."
 msgstr "Pencere algılanamadı. Yeniden deneyin."
@@ -193,11 +184,13 @@ msgstr "Pencere özelliklerini algıla..."
 msgid "Window Property / Pattern:"
 msgstr "Pencere özelliği / kalıp:"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Class"
 msgstr "Pencere Sınıfı"
 
+#: src/kcm/DetectDialog.cc
 #: src/kcm/ExceptionDialog.cc:58
 #, kde-format
 msgid "Window Title"
