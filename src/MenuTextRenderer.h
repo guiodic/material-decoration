@@ -14,11 +14,12 @@ public:
 
 private:
     struct Glyph {
-        QPoint offset;
+        QPointF offset;
         QImage mask;
     };
-    void prepare(const QFont &font, const QString &label);
+    void prepare(const QFont &font, const QString &label, qreal scale);
 
+    qreal m_scale = 0;
     QFont m_font;
     QString m_label;
     QList<Glyph> m_glyphs;

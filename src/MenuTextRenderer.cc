@@ -6,8 +6,26 @@
 
 namespace Material
 {
-void MenuTextRenderer::prepare(const QFont &font, const QString &label)
+// A one-pixel LCD fringe can be on either side. Match the center of
+// coverage to the ordinary glyph to locate that extra row or column.
+static QPointF coverageCenter(const QImage &image)
 {
+    QPointF moment;
+    qreal total = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            const QRgb pixel = image.pixel(x, y);
+            const int weight = image.format() == QImage::Format_Alpha8 ? qAlpha(pixel) : qGray(pixel);
+            moment += QPointF(x, y) * weight;
+            total += weight;
+        }
+    }
+    return total ? moment / total : QPointF();
+}
+
+void MenuTextRenderer::prepare(const QFont &font, const QString &label, qreal scale)
+{
+    m_scale = scale;
     m_font = font;
     m_label = label;
     m_glyphs.clear();
@@ -35,7 +53,10 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label)
     const QPointF center(line.naturalTextWidth() / 2, line.height() / 2);
     QList<Glyph> glyphs;
     for (const auto &run : layout.glyphRuns()) {
-        const auto raw = run.rawFont();
+        auto raw = run.rawFont();
+        if (scale != 1) {
+            raw.setPixelSize(raw.pixelSize() * scale);
+        }
         const auto ids = run.glyphIndexes();
         const auto positions = run.positions();
         for (qsizetype i = 0; i < ids.size(); ++i) {
@@ -47,9 +68,13 @@ void MenuTextRenderer::prepare(const QFont &font, const QString &label)
             if (mask.format() != QImage::Format_RGB32 || (glyphs.isEmpty() && mask.allGray())) {
                 return;
             }
-            // LCD filtering can add a fringe outside the nominal ink bounds.
-            const QPointF origin = bounds.center() - QPointF(mask.width(), mask.height()) / 2;
-            glyphs.append({(positions.at(i) - center + origin).toPoint(), mask});
+            const QSize extra = mask.size() - bounds.size().toSize();
+            QPoint fringe(extra.width() / 2, extra.height() / 2);
+            if (extra.width() % 2 || extra.height() % 2) {
+                const auto gray = raw.alphaMapForGlyph(ids.at(i), QRawFont::PixelAntialiasing);
+                fringe = (coverageCenter(mask) - coverageCenter(gray)).toPoint();
+            }
+            glyphs.append({(positions.at(i) - center) * scale + bounds.topLeft() - fringe, mask});
         }
     }
     m_glyphs = std::move(glyphs);
@@ -74,11 +99,8 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
         return false;
     }
 
-    QFont physicalFont(font);
-    const qreal size = font.pixelSize() > 0 ? font.pixelSize() : font.pointSizeF() * target.logicalDpiY() / 72;
-    physicalFont.setPixelSize(qMax(1, qRound(size * scale)));
-    if (physicalFont != m_font || label != m_label) {
-        prepare(physicalFont, label);
+    if (font != m_font || label != m_label || scale != m_scale) {
+        prepare(font, label, scale);
     }
     if (m_glyphs.isEmpty()) {
         return false;
@@ -91,7 +113,7 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
         return false;
     }
     result.fill(Qt::transparent);
-    const QPoint center = transform.map(rect.center()).toPoint() - area.topLeft();
+    const QPointF center = transform.map(rect.center()) - area.topLeft();
     const QRgb color = painter.pen().color().rgba();
     const auto blend = [alpha = qAlpha(color)](int bg, int fg, int coverage) {
         // Both coverage and foreground alpha are in [0, 255].
@@ -99,7 +121,7 @@ bool MenuTextRenderer::draw(QPainter &painter, const QRectF &rect, const QString
         return (bg * (65025 - weight) + fg * weight + 32512) / 65025;
     };
     for (const auto &glyph : std::as_const(m_glyphs)) {
-        const QPoint pos = center + glyph.offset;
+        const QPoint pos = (center + glyph.offset).toPoint();
         const QRect ink = glyph.mask.rect().translated(pos).intersected(result.rect());
         for (int y = ink.top(); y <= ink.bottom(); ++y) {
             auto *row = reinterpret_cast<QRgb *>(result.scanLine(y));

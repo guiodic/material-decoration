@@ -9,6 +9,41 @@ class MenuTextRendererTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void fractionalSpacing()
+    {
+        Material::MenuTextRenderer renderer;
+        QImage target(600, 100, QImage::Format_ARGB32_Premultiplied);
+        target.setDevicePixelRatio(1.25);
+        target.fill(Qt::white);
+        QPainter painter(&target);
+        QFont font(QStringLiteral("DejaVu Sans"));
+        font.setPixelSize(14);
+        painter.setFont(font);
+        const QString label = QStringLiteral("Modifica Visualizza Strumenti Impostazioni Aiuto");
+        const QRectF rect(0, 0, 480, 40);
+        painter.drawText(rect, Qt::AlignCenter | Qt::TextSingleLine, label);
+        if (!renderer.draw(painter, rect.translated(0, 40), label)) {
+            QSKIP("Subpixel masks unavailable");
+        }
+        painter.end();
+
+        // LCD fringes may extend the ink by one pixel on each side.
+        const auto inkWidth = [&target](int top) {
+            int left = target.width();
+            int right = -1;
+            for (int y = top; y < top + 50; ++y) {
+                for (int x = 0; x < target.width(); ++x) {
+                    if (qGray(target.pixel(x, y)) < 240) {
+                        left = qMin(left, x);
+                        right = qMax(right, x);
+                    }
+                }
+            }
+            return right - left + 1;
+        };
+        QVERIFY(qAbs(inkWidth(0) - inkWidth(50)) <= 2);
+    }
+
     void render()
     {
         Material::MenuTextRenderer renderer;
