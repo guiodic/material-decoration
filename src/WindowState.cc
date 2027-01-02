@@ -274,22 +274,26 @@ static bool storeWindowState(const QString &key, const QVariantMap &state, const
     auto saved = positionState(state);
     if (key.isEmpty() || scope.isEmpty() || saved.isEmpty()) return false;
     const auto config = stateConfig();
-    auto group = KConfigGroup(config, key).group(QStringLiteral("Configurations")).group(scope);
+    auto app = KConfigGroup(config, key);
+    auto groups = app.group(QStringLiteral("Configurations"));
+    auto group = groups.group(scope);
     if (!saved.value("onAllDesktops").toBool()) saved.remove("onAllDesktops");
     const auto json = QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact);
-    group.writeEntry("State", json);
-    // Keep an independent copy. A later manual move can rewrite the exact layout.
     auto *tracker = WindowStateScope::self();
-    // An unknown role during reconfiguration is not evidence of a secondary save.
-    if (updateLast && scope == tracker->current() && !tracker->desktopScope().isEmpty()
+    // An unknown role during reconfiguration is not evidence of a primary or secondary save.
+    const bool roleKnown = updateLast && scope == tracker->current() && !tracker->desktopScope().isEmpty()
         && !tracker->primaryOrigin().isEmpty()
-        && tracker->origin(state.value("outputName").toString()) == saved.value("outputOrigin").toMap()) {
-        auto last = KConfigGroup(config, key).group("LastPrimary").group(tracker->desktopScope());
-        if (state.value("outputName").toString() == tracker->primaryName()) {
-            last.writeEntry("State", json);
-        } else {
-            last.deleteGroup();
-        }
+        && tracker->origin(state.value("outputName").toString()) == saved.value("outputOrigin").toMap();
+    if (roleKnown && state.value("outputName").toString() == tracker->primaryName()) {
+        // Store primary placements once so they follow the primary screen across layouts.
+        app.group(QStringLiteral("LastPrimary")).group(tracker->desktopScope()).writeEntry("State", json);
+        const bool hasLegacy = groups.group(tracker->legacyFor(scope, false)).hasKey("State")
+            || groups.group(tracker->legacyFor(scope, true)).hasKey("State");
+        // Keep an exact shadow only when an unmigrated v3 entry exists for this layout.
+        if (hasLegacy) group.writeEntry("State", json);
+        else group.deleteGroup();
+    } else {
+        group.writeEntry("State", json);
     }
     return !sync || syncConfig(config);
 }
@@ -461,7 +465,7 @@ public:
                 m_saveAllowed.insert({key, currentScope}, true);
                 rememberNormalSize();
                 updateTile();
-                const auto saved = readCurrentWindowState(key, currentScope);
+                const auto saved = readCurrentWindowState(key, currentScope, true);
                 const auto tile = saved.value("tile").toMap();
                 if (!tile.isEmpty()) {
                     const auto match = matchesSavedWindowState(decoration, saved);
@@ -762,7 +766,7 @@ private:
         const SaveKey id{key, scope};
         const auto it = m_saveAllowed.constFind(id);
         if (it != m_saveAllowed.cend()) return it.value();
-        const bool allowed = readCurrentWindowState(key, scope).isEmpty();
+        const bool allowed = readCurrentWindowState(key, scope, true).isEmpty();
         m_saveAllowed.insert(id, allowed);
         return allowed;
     }

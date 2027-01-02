@@ -36,16 +36,22 @@ The first valid match is converted directly to v4 using today's primary because
 v3 did not record that role. The old entry is removed only after a successful
 sync. Other configurations are migrated when encountered.
 
-**Primary screen fallback.** If neither exact nor migrated data is available
-when opening a window, Material checks `LastPrimary` for the same application,
-tag and virtual desktop configuration. Saving on the primary stores an independent
-copy of the window state. Saving on a secondary clears it. If the primary or the
-window’s output cannot be identified, Material leaves the copy untouched.
-The window can reopen at the same offset on the current primary whenever
-that screen is known, including after a primary swap or resolution change. The normal screen preference,
-work-area limits and tiling rules still apply. A lookup alone does not save a
-new placement. Material neither scans historical layouts nor moves open windows
-during this lookup.
+**Primary screen state.** When a window is saved on the primary screen with known
+primary and destination outputs, Material stores the state once under
+`LastPrimary` (keyed by the virtual desktop configuration) and removes any
+`Configurations` entry for the current layout (unless an unmigrated v3 entry
+for that layout would otherwise shadow it). Secondary-screen saves and
+unknown-role saves are stored under `Configurations` without modifying
+`LastPrimary`. When opening a window, Material uses an exact v4 override in
+`Configurations` when present (for example, a window left on a secondary
+screen in that layout, or a manual move after disconnecting a screen), then
+tries v3 migration, and otherwise uses `LastPrimary` at the same offset on the
+current primary screen—including across previously known layouts without a
+secondary override, primary swaps, or resolution changes. Returning a window
+from a secondary screen back to the primary clears that layout's override.
+The normal screen preference, work-area limits and tiling rules still apply.
+A lookup alone does not save a new placement. Material neither scans historical
+layouts nor moves open windows during this lookup.
 
 State is written synchronously when a window closes and before configuration
 changes relocate windows. Configuration snapshots collect all window states

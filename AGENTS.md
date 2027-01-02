@@ -144,8 +144,8 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
 - Persists JSON state in `$XDG_STATE_HOME/material-window-staterc`.
 - Identify v4 layouts by logical screen rectangles, primary status (first in `screenOrder`), desktop UUIDs and grid. Ignore connector names, hardware identity, explicit scale and secondary order.
 - Prefer exact v4 entries. Try connector-based and then hardware-specific v3 hashes. Remove a migrated entry only after a successful sync. No migration between development builds of v4 is required.
-- Keep `LastPrimary` as an independent copy of the active layout’s primary placement. Only active saves with known primary and destination outputs update or clear it. Migration and edits to a previous layout affect exact entries only.
-- Store v4 `position` relative to the screen and keep `outputOrigin` for the destination. Subtract the source `outputPosition` when migrating v3. Never persist `outputName` or `outputPosition` in v4. Fall back to the current primary only if the last save for the same app, tag and desktop configuration was on the primary.
+- Store active saves with known primary and destination outputs on the primary screen once in `LastPrimary` (removing any exact entry for the active layout unless an unmigrated v3 entry exists for it). Keep `LastPrimary` untouched on secondary saves, unknown roles, migration, and edits to a previous layout; secondary saves and unknown roles go into exact `Configurations` entries.
+- Store v4 `position` relative to the screen and keep `outputOrigin` for the destination. Subtract the source `outputPosition` when migrating v3. Never persist `outputName` or `outputPosition` in v4. Read exact overrides and v3 migrations before `LastPrimary`, and fall back to the current primary using `LastPrimary` for the same app, tag and desktop configuration.
 - Automatically suspends when KWin's `rememberwindowpositionsEnabled` plugin is active (`kwinrc` -> `Plugins`).
 - Read `WINDOW_RESTORATION.md` before changing `src/WindowState*`, `src/WindowStateScope*`, or restoration logic in `main.js`, and verify with `windowstate` and `tilingscript`.
 
