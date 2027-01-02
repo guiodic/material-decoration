@@ -54,11 +54,17 @@ QVariantMap position(const QVariant &value)
 bool validPosition(const QVariantMap &g)
 {
     for (const char *name : {"x", "y"}) {
-        bool ok = false;
-        const double n = g.value(QLatin1String(name)).toDouble(&ok);
-        if (!ok || !std::isfinite(n)) return false;
+        const auto n = QJsonValue::fromVariant(g.value(QLatin1String(name)));
+        if (!n.isDouble() || !std::isfinite(n.toDouble())) return false;
     }
     return true;
+}
+
+QVariantMap relativePosition(const QVariantMap &point, const QVariantMap &origin)
+{
+    if (!validPosition(point) || !validPosition(origin)) return {};
+    return {{"x", point.value("x").toDouble() - origin.value("x").toDouble()},
+            {"y", point.value("y").toDouble() - origin.value("y").toDouble()}};
 }
 
 QVariantMap normalSize(const QVariant &geometry)
@@ -159,14 +165,18 @@ QVariantMap windowTile(const QObject *window)
 // Sizes of windows closed floating remain under the application's control.
 QVariantMap positionState(const QVariantMap &state)
 {
-    if (state.value("version").toInt() != 3) return {};
+    if (state.value("version").toInt() != 4) return {};
     const auto coordinates = state.value("position").toMap();
-    if (!validPosition(coordinates)) return {};
-    QVariantMap saved{{"version", 3}, {"position", QVariantMap{{"x", coordinates.value("x")}, {"y", coordinates.value("y")}}},
-                      {"desktopIds", state.value("desktopIds")}, {"onAllDesktops", state.value("onAllDesktops").toBool()},
-                      {"outputName", state.value("outputName")}};
-    const auto output = state.value("outputPosition").toMap();
-    if (validPosition(output)) saved.insert("outputPosition", QVariantMap{{"x", output.value("x")}, {"y", output.value("y")}});
+    const auto destination = state.value("outputOrigin").toMap();
+    const auto desktops = state.value("desktopIds");
+    if (!validPosition(coordinates) || !validPosition(destination)) return {};
+    if (desktops.typeId() != QMetaType::QStringList && desktops.typeId() != QMetaType::QVariantList) return {};
+    for (const auto &id : desktops.toList()) {
+        if (id.typeId() != QMetaType::QString) return {};
+    }
+    QVariantMap saved{{"version", 4}, {"position", QVariantMap{{"x", coordinates.value("x")}, {"y", coordinates.value("y")}}},
+                      {"desktopIds", desktops}, {"onAllDesktops", state.value("onAllDesktops").toBool()},
+                      {"outputOrigin", destination}};
     const auto tile = state.value("tile").toMap();
     const QString kind = tile.value("kind").toString();
     if (kind == QLatin1String("quick")) {
@@ -245,57 +255,83 @@ QVariantMap captureWindowState(const QObject *window)
             if (!id.isEmpty()) desktops.append(id);
         }
     }
-    QVariantMap state{{"version", 3}, {"position", coordinates}, {"desktopIds", desktops},
+    QVariantMap state{{"version", 4}, {"desktopIds", desktops},
                       {"onAllDesktops", window->property("onAllDesktops").toBool()}};
     if (auto *output = window->property("output").value<QObject *>()) {
         state.insert("outputName", output->property("name").toString());
-        state.insert("outputPosition", position(output->property("geometry")));
+        const auto origin = position(output->property("geometry"));
+        state.insert("position", relativePosition(coordinates, origin));
+        const auto destination = WindowStateScope::self()->origin(output->property("name").toString());
+        state.insert("outputOrigin", destination.contains("width") ? destination : origin);
     }
     const auto tile = windowTile(window);
     if (!tile.isEmpty()) state.insert("tile", tile);
     return state;
 }
 
-static QVariantMap readWindowStateImpl(const QString &key, const QString &scope, QString legacyScope, bool useCurrentLegacy, bool migrateLegacy)
-{
-    if (key.isEmpty() || scope.isEmpty()) return {};
-    const auto config = stateConfig();
-    auto groups = KConfigGroup(config, key).group(QStringLiteral("Configurations"));
-    const auto group = groups.group(scope);
-    const auto read = [](const KConfigGroup &entry) {
-        return positionState(QJsonDocument::fromJson(entry.readEntry("State", QByteArray())).object().toVariantMap());
-    };
-    if (group.hasKey("State")) return read(group);
-    if (useCurrentLegacy) legacyScope = WindowStateScope::self()->legacyFor(scope);
-    if (legacyScope.isEmpty() || legacyScope == scope) return {};
-    auto legacyGroup = groups.group(legacyScope);
-    const auto saved = read(legacyGroup);
-    if (migrateLegacy && !saved.isEmpty() && writeWindowState(key, saved, scope) && group.hasKey("State")) {
-        legacyGroup.deleteEntry("State");
-        syncConfig(config);
-    }
-    return saved;
-}
-
-QVariantMap readWindowState(const QString &key, const QString &scope, const QString &legacyScope)
-{
-    return readWindowStateImpl(key, scope, legacyScope, false, true);
-}
-
-static QVariantMap readCurrentWindowState(const QString &key, const QString &scope)
-{
-    return readWindowStateImpl(key, scope, {}, true,
-        !SettingsProvider::self()->rememberWindowPositionsEnabled());
-}
-
 bool writeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync)
 {
-    const auto saved = positionState(state);
+    auto saved = positionState(state);
     if (key.isEmpty() || scope.isEmpty() || saved.isEmpty()) return false;
     const auto config = stateConfig();
     auto group = KConfigGroup(config, key).group(QStringLiteral("Configurations")).group(scope);
-    group.writeEntry("State", QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact));
+    if (!saved.value("onAllDesktops").toBool()) saved.remove("onAllDesktops");
+    const auto json = QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact);
+    group.writeEntry("State", json);
     return !sync || syncConfig(config);
+}
+
+static QVariantMap readSavedState(const KConfigGroup &group)
+{
+    const auto state = QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object().toVariantMap();
+    // Never interpret absolute coordinates from development builds as offsets.
+    if (state.contains("outputPosition")) return {};
+    return positionState(state);
+}
+
+QVariantMap readWindowState(const QString &key, const QString &scope)
+{
+    if (key.isEmpty() || scope.isEmpty()) return {};
+    const auto config = stateConfig();
+    const auto group = KConfigGroup(config, key).group("Configurations").group(scope);
+    return readSavedState(group);
+}
+
+QVariantMap readCurrentWindowState(const QString &key, const QString &scope)
+{
+    auto *tracker = WindowStateScope::self();
+    if (key.isEmpty() || scope.isEmpty() || scope != tracker->current()) return readWindowState(key, scope);
+    const auto config = stateConfig();
+    const auto app = KConfigGroup(config, key);
+    const auto groups = app.group("Configurations");
+    const auto exact = readWindowState(key, scope);
+    if (!exact.isEmpty()) return exact;
+
+    // Try the connector-based v3 key before the older hardware-specific one.
+    for (bool physical : {false, true}) {
+        auto legacy = groups.group(tracker->legacyFor(scope, physical));
+        if (!legacy.hasKey("State")) continue;
+        auto state = QJsonDocument::fromJson(legacy.readEntry("State", QByteArray())).object().toVariantMap();
+        if (state.value("version").toInt() != 3) continue;
+        state.insert("version", 4);
+        // A deliberate move after disconnection may have a different source origin.
+        auto origin = tracker->origin(state.value("outputName").toString());
+        const auto source = state.value("outputPosition").toMap();
+        if (origin.isEmpty()) origin = source;
+        state.insert("position", relativePosition(state.value("position").toMap(), source));
+        state.insert("outputOrigin", origin);
+        const auto saved = positionState(state);
+        if (saved.isEmpty()) continue;
+        // The competing KWin script suspends all Material writes, including migration.
+        if (!SettingsProvider::self()->rememberWindowPositionsEnabled()
+            && writeWindowState(key, saved, scope) && groups.group(scope).hasKey("State")) {
+            legacy.deleteEntry("State");
+            syncConfig(config);
+        }
+        return saved;
+    }
+
+    return {};
 }
 
 bool snapshotWindowStates(const QString &scope, const QVariantMap &outputOrigins)
@@ -345,7 +381,7 @@ public:
                 if (auto *output = value.value<QObject *>()) outputs.insert(output->property("name").toString());
             }
             bool removed = false;
-            for (const auto &name : m_previousOutputs) removed = removed || !outputs.contains(name);
+            for (const auto &name : m_previousOutputs.keys()) removed = removed || !outputs.contains(name);
             if (!removed) {
                 m_previousScope.clear();
                 m_previousOutputs.clear();
@@ -355,12 +391,16 @@ public:
         connect(scope, &WindowStateScope::snapshotRequested, this, [this](const QString &oldScope, const QVariantMap &origins) {
             if (!m_enabled || !m_restoreStarted || m_window->property("deleted").toBool()) return;
             auto state = stateToSave();
-            saveUserPlacementInPreviousScope(state, false);
             const auto origin = origins.value(state.value("outputName").toString()).toMap();
-            if (!origin.isEmpty()) state.insert("outputPosition", origin);
+            if (!origin.isEmpty()) {
+                // KWin may already have changed the output geometry.
+                state.insert("position", relativePosition(position(m_window->property("frameGeometry")), origin));
+                state.insert("outputOrigin", origin);
+            }
+            saveUserPlacementInPreviousScope(state, false);
             saveState(oldScope, state, false);
             m_previousScope = oldScope;
-            m_previousOutputs = origins.keys();
+            m_previousOutputs = origins;
             m_adjustedWindowKey.clear();
         });
         m_normalSizeTimer.setSingleShot(true);
@@ -679,11 +719,12 @@ private:
             releaseVisibilityGuard();
             m_prepared = false;
             m_prepareFailed = false;
-            m_state.clear();
+            // Cache an empty lookup too. A retry in the same layout must not
+            // mistake our own startup snapshot for a pre-existing placement.
+            m_state = readCurrentWindowState(key, scope);
             m_stateScope = scope;
             m_stateKey = key;
         }
-        if (m_state.isEmpty()) m_state = readCurrentWindowState(key, scope);
         const SaveKey id{key, scope};
         if (!m_saveAllowed.contains(id)) m_saveAllowed.insert(id, m_state.isEmpty());
     }
@@ -706,14 +747,17 @@ private:
     }
     void saveUserPlacementInPreviousScope(const QVariantMap &state, bool sync = true)
     {
+        if (SettingsProvider::self()->rememberWindowPositionsEnabled()) return;
+        const auto output = state.value("outputName").toString();
         if (m_adjustedWindowKey.isEmpty() || m_previousScope.isEmpty() || m_adjustedWindowKey != windowStateKey(m_window)
-            || !m_previousOutputs.contains(state.value("outputName").toString())) return;
+            || !m_previousOutputs.contains(output)) return;
         // This deliberate placement also authorizes the preceding configuration;
         // unrelated configurations remain protected.
         m_saveAllowed.insert({windowStateKey(m_window), m_previousScope}, true);
-        // Keep the current output origin: restoration translates this position
-        // if the surviving screen returns to a different place in the old layout.
-        saveState(m_previousScope, state, sync);
+        // Keep the offset and change only the destination in the old layout.
+        auto previous = state;
+        previous.insert("outputOrigin", m_previousOutputs.value(output));
+        writeWindowState(m_adjustedWindowKey, previous, m_previousScope, sync);
     }
     QVariantMap siblingNormalSize() const
     {
@@ -785,7 +829,7 @@ private:
     SaveKey m_initialPlacement;
     QHash<SaveKey, bool> m_saveAllowed;
     QString m_previousScope;
-    QStringList m_previousOutputs;
+    QVariantMap m_previousOutputs;
     QString m_adjustedWindowKey;
     bool m_restoreCancelled = false;
     QTimer m_retryTimer;

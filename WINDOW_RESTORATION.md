@@ -11,15 +11,25 @@ tags share the same state.
 **Save the state.** KConfig stores JSON in
 `$XDG_STATE_HOME/material-window-staterc` (normally
 `~/.local/state/material-window-staterc`). Each window key has separate entries
-for display and virtual-desktop configurations. The configuration hash includes
-output names, geometry and scale, plus desktop UUIDs and grid dimensions.
-Monitor manufacturer, model and serial number do not affect it, so replacing a
-monitor on the same output with the same geometry and scale preserves the scope.
-The current desktop and desktop names do not affect it. If no entry exists in the new format, the previous hash (including physical
-monitor identity) is tried for the current topology. A valid matching state is
-saved under the new hash. Only after a successful sync is the old State entry
-removed. Existing new-format
-entries take precedence. Migration requires the original monitor identity.
+for display and virtual-desktop configurations. The v4 configuration hash
+uses the sorted logical screen rectangles, desktop UUIDs and grid dimensions.
+Connector names, hardware identity, primary status, explicit scale, desktop
+names and the active desktop are irrelevant. Scaling can still change the
+logical geometry. Each layout keeps its own placements.
+
+**Find the destination.** Material stores the window’s offset from the screen
+origin as `position`. The destination is identified by `outputOrigin`, with
+width and height added when screens share an origin. If multiple screens have
+identical geometry, KWin’s screen choice is preserved. After a manual move
+following disconnection, the previous layout gets the same offset relative
+to the surviving screen’s original location.
+
+**Migrate v3.** If the exact v4 entry is missing or invalid, Material tries
+the connector and scale hash from master, then the hardware-specific hash
+from release 26.12.29. The old identifiers must still match. Migration subtracts
+`outputPosition` from the saved absolute coordinates and uses `outputName`
+to locate the destination in the matched layout. Only after a successful sync
+does Material remove the migrated State entry.
 
 State is written synchronously when a window closes and before configuration
 changes relocate windows. Configuration snapshots collect all window states
@@ -95,7 +105,7 @@ independently.
   its initial dimensions match a live tiled sibling and the normal size is
   unambiguous. App-requested maximization and fullscreen take precedence;
   maximized, fullscreen and minimized states are not persisted.
-- **Placement:** positions are translated relative to the saved screen origin
+- **Placement:** offsets are added to the selected screen origin
   and constrained to the available work area. Oversized windows keep their size;
   placement may extend outside the work area to keep their center on the selected
   screen rather than transferring them to an adjacent screen. Floating window positions are

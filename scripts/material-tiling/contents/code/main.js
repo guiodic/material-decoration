@@ -273,11 +273,23 @@ var materialTiling;
         return position;
     }
 
+    function matchesSavedScreen(screen, state) {
+        const origin = state.outputOrigin;
+        if (state.version === 3) return screen.name === state.outputName;
+        if (!origin || screen.geometry.x !== origin.x || screen.geometry.y !== origin.y) return false;
+        if (origin.width !== undefined && (screen.geometry.width !== origin.width || screen.geometry.height !== origin.height)) return false;
+        return true;
+    }
+
+    function savedScreen(state) {
+        const matches = workspace.screens.filter(function (screen) { return matchesSavedScreen(screen, state); });
+        // Two screens can share the same logical geometry.
+        return matches.length === 1 ? matches[0] : null;
+    }
+
     function restorationOutput(target, state) {
-        const screens = workspace.screens;
-        const saved = state.rememberScreen !== false &&
-            screens.find(function (screen) { return screen.name === state.outputName; });
-        return saved || target.output || screens[0];
+        const saved = state.rememberScreen !== false && savedScreen(state);
+        return saved || target.output || workspace.screens[0];
     }
 
     function restorationDesktop(target, output) {
@@ -297,7 +309,7 @@ var materialTiling;
     function restoreState(target, state, placement) {
         if (!target.normalWindow || target.transient || target.deleted) throw new Error("Target window cannot be restored");
         const position = state && state.position;
-        if (!state || state.version !== 3 || !position ||
+        if (!state || ![3, 4].includes(state.version) || !position ||
             ![position.x, position.y].every(function (n) { return typeof n === "number" && Number.isFinite(n); })) throw new Error("Invalid saved position");
         if (!state.desktopIds) throw new Error("Invalid saved state");
         const inherited = state.inheritedTileSize;
@@ -350,7 +362,9 @@ var materialTiling;
 
         const area = workspace.clientArea(KWin.PlacementArea, output, target.desktops[0] || workspace.currentDesktop);
         const current = normalSize ? {width: normalSize.width, height: normalSize.height} : original;
-        const before = reopenFloating ? target.output.geometry : state.outputPosition;
+        // v4 already stores offsets. Only absolute frames need a source origin.
+        const source = state.version === 3 ? state.outputPosition : {x: 0, y: 0};
+        const before = reopenFloating ? target.output.geometry : source;
         let x = position.x, y = position.y;
         if (reopenFloating) {
             // Retain KWin's placement center instead of the old tile's corner.
@@ -377,7 +391,7 @@ var materialTiling;
     }
 
     materialPrepareWindowState = function (target, state) {
-        if (!target.normalWindow || target.transient || target.deleted || state.version !== 3 || !state.desktopIds) return false;
+        if (!target.normalWindow || target.transient || target.deleted || ![3, 4].includes(state.version) || !state.desktopIds) return false;
         if (state.rememberDesktop !== true) return true;
         const output = restorationOutput(target, state);
         const current = output && typeof workspace.currentDesktopForScreen === "function" ? workspace.currentDesktopForScreen(output) : workspace.currentDesktop;
@@ -437,7 +451,7 @@ var materialTiling;
 
     function matchesWindowState(target, state) {
         const saved = state.tile, output = target.output;
-        if (!saved || !["quick", "custom"].includes(saved.kind) || !output || output.name !== state.outputName ||
+        if (!saved || !["quick", "custom"].includes(saved.kind) || !output || savedScreen(state) !== output ||
             target.onAllDesktops !== state.onAllDesktops) return false;
         const ids = Array.from(target.desktops, function (desktop) { return desktop.id; }).sort();
         if (ids.join() !== Array.from(state.desktopIds).sort().join()) return false;

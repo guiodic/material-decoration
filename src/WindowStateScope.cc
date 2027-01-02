@@ -15,7 +15,7 @@ namespace Material
 {
 namespace
 {
-QVariantMap configuration(const QObject *workspace, bool legacy = false)
+QVariantMap configuration(const QObject *workspace)
 {
     if (!workspace) return {};
     QVariantList screens;
@@ -23,10 +23,8 @@ QVariantMap configuration(const QObject *workspace, bool legacy = false)
         if (auto *screen = value.value<QObject *>()) {
             auto row = windowRectangle(screen->property("geometry"));
             row.insert("name", screen->property("name").toString());
-            if (legacy) {
-                for (const char *name : {"manufacturer", "model", "serialNumber"})
-                    row.insert(QLatin1String(name), screen->property(name).toString());
-            }
+            for (const char *name : {"manufacturer", "model", "serialNumber"})
+                row.insert(QLatin1String(name), screen->property(name).toString());
             const auto scale = screen->property("devicePixelRatio");
             row.insert("scale", scale.isValid() ? scale.toDouble() : 1.0);
             screens.append(row);
@@ -42,6 +40,33 @@ QVariantMap configuration(const QObject *workspace, bool legacy = false)
     }
     return {{"screens", screens}, {"desktops", desktops},
             {"columns", workspace->property("desktopGridWidth").toInt()}, {"rows", workspace->property("desktopGridHeight").toInt()}};
+}
+
+QVariantMap displayContext(QVariantMap context, bool connector)
+{
+    if (context.isEmpty()) return {};
+    auto screens = context.value("screens").toList();
+    for (auto &value : screens) {
+        auto row = value.toMap();
+        for (const char *field : {"manufacturer", "model", "serialNumber"}) row.remove(QLatin1String(field));
+        if (!connector) {
+            row.remove("name");
+            row.remove("scale");
+        }
+        value = row;
+    }
+    if (!connector) {
+        std::sort(screens.begin(), screens.end(), [](const QVariant &a, const QVariant &b) {
+            const auto left = a.toMap(), right = b.toMap();
+            for (const char *field : {"x", "y", "width", "height"}) {
+                const double x = left.value(QLatin1String(field)).toDouble(), y = right.value(QLatin1String(field)).toDouble();
+                if (x != y) return x < y;
+            }
+            return false;
+        });
+    }
+    context.insert("screens", screens);
+    return context;
 }
 
 QString signature(const QVariantMap &value)
@@ -66,7 +91,9 @@ void connectNamed(QObject *sender, const char *name, QObject *receiver, const ch
 
 QString windowConfigurationScope(const QObject *workspace, bool legacy)
 {
-    return signature(configuration(workspace, legacy));
+    if (!workspace) return {};
+    const auto context = configuration(workspace);
+    return signature(legacy ? context : displayContext(context, false));
 }
 
 WindowStateScope::WindowStateScope(QObject *parent) : QObject(parent) {}
@@ -93,6 +120,7 @@ void WindowStateScope::release()
     m_workspace = nullptr;
     m_scope.clear();
     m_legacyScope.clear();
+    m_connectorScope.clear();
     m_legacyContext.clear();
     m_origins.clear();
     m_changing = false;
@@ -104,9 +132,13 @@ QString WindowStateScope::current()
     return m_scope;
 }
 
-QString WindowStateScope::legacyFor(const QString &scope)
+QString WindowStateScope::legacyFor(const QString &scope, bool physical)
 {
     if (scope.isEmpty() || scope != m_scope) return {};
+    if (!physical) {
+        if (m_connectorScope.isEmpty()) m_connectorScope = signature(displayContext(m_legacyContext, true));
+        return m_connectorScope;
+    }
     if (m_legacyScope.isEmpty()) m_legacyScope = signature(m_legacyContext);
     return m_legacyScope;
 }
@@ -154,25 +186,27 @@ void WindowStateScope::changing()
 void WindowStateScope::changed()
 {
     if (!m_wrapper) return;
-    // Capture both identities before KWin can change the topology again.
-    m_legacyContext = configuration(m_wrapper, true);
-    auto context = m_legacyContext;
-    auto screens = context.value("screens").toList();
-    for (auto &value : screens) {
-        auto row = value.toMap();
-        row.remove("manufacturer");
-        row.remove("model");
-        row.remove("serialNumber");
-        value = row;
-    }
-    if (!context.isEmpty()) context.insert("screens", screens);
+    m_legacyContext = configuration(m_wrapper);
     const auto previousScope = m_scope;
-    m_scope = signature(context);
+    m_scope = signature(displayContext(m_legacyContext, false));
     m_legacyScope.clear();
+    m_connectorScope.clear();
     m_origins.clear();
-    for (const auto &value : context.value("screens").toList()) {
+    const auto screens = m_legacyContext.value("screens").toList();
+    for (const auto &value : screens) {
         const auto row = value.toMap();
-        m_origins.insert(row.value("name").toString(), QVariantMap{{"x", row.value("x")}, {"y", row.value("y")}});
+        const auto name = row.value("name").toString();
+        QVariantMap origin{{"x", row.value("x")}, {"y", row.value("y")}};
+        // Only overlapping outputs need extra information to resolve the destination.
+        for (const auto &other : screens) {
+            const auto candidate = other.toMap();
+            if (candidate.value("name") == name || candidate.value("x") != origin.value("x")
+                || candidate.value("y") != origin.value("y")) continue;
+            origin.insert("width", row.value("width"));
+            origin.insert("height", row.value("height"));
+            break;
+        }
+        m_origins.insert(name, origin);
     }
     m_changing = false;
     watchOutputs();

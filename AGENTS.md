@@ -142,6 +142,8 @@ For rendering changes, inspect active and inactive windows in a KWin session at 
 - Use the application ID and Wayland tag together for saved positions and additional-window placement. Distinct tags have independent positions. Recalculate save permissions if either identifier changes during startup.
 - Wayland-only (excluded on X11/XWayland) and requires the `material-tiling` KWin script.
 - Persists JSON state in `$XDG_STATE_HOME/material-window-staterc`.
+- Key v4 setups by sorted logical screen rectangles, desktop UUIDs and grid. Ignore connector names, scale and primary status. Restore by geometry with screen-relative offsets.
+- Prefer exact v4 entries, then connector-based and hardware-specific v3 hashes in that order. Remove migrated state only after successful sync.
 - Automatically suspends when KWin's `rememberwindowpositionsEnabled` plugin is active (`kwinrc` -> `Plugins`).
 - Read `WINDOW_RESTORATION.md` before changing `src/WindowState*`, `src/WindowStateScope*`, or restoration logic in `main.js`, and verify with `windowstate` and `tilingscript`.
 
