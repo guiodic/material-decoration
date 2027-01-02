@@ -682,17 +682,16 @@ msgid "Window Management"
 msgstr "Διαχείριση παραθύρων"
 
 #: src/kcm/config.ui
-msgid "Remember the screen where the window was last closed"
-msgstr "Απομνημόνευση της οθόνης όπου το παράθυρο έκλεισε τελευταία φορά"
+msgid "Remember the monitor for each window"
+msgstr "Απομνημόνευση της οθόνης κάθε παραθύρου"
 
 #: src/kcm/config.ui
 msgid ""
-"Restore the saved screen.\n"
-"When disabled, use the screen chosen by KWin when the window opens."
+"Restore windows to the monitor you chose, even after a temporary disconnection.\n"
+"When disabled, KWin chooses the monitor."
 msgstr ""
-"Επαναφέρει την αποθηκευμένη οθόνη.\n"
-"Αν απενεργοποιηθεί, χρησιμοποιείται η οθόνη που επιλέγει\n"
-"το KWin όταν ανοίγει το παράθυρο."
+"Επαναφορά των παραθύρων στην επιλεγμένη οθόνη, ακόμη και μετά από προσωρινή αποσύνδεση.\n"
+"Αν η επιλογή είναι ανενεργή, το KWin επιλέγει την οθόνη."
 
 #: src/kcm/config.ui
 msgid "Remember the virtual desktop where the window was last closed"

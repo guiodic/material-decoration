@@ -830,9 +830,9 @@ share the state of the last closed window.</string></property>
           <property name="bottomMargin"><number>0</number></property>
           <item>
            <widget class="QCheckBox" name="kcfg_RememberWindowScreen">
-            <property name="text"><string>Remember the screen where the window was last closed</string></property>
-            <property name="toolTip"><string>Restore the saved screen.
-When disabled, use the screen chosen by KWin when the window opens.</string></property>
+            <property name="text"><string>Remember the monitor for each window</string></property>
+            <property name="toolTip"><string>Restore windows to the monitor you chose, even after a temporary disconnection.
+When disabled, KWin chooses the monitor.</string></property>
            </widget>
           </item>
           <item>

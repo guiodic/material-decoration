@@ -236,6 +236,20 @@ function savedState(extra = {}) {
         onAllDesktops: false, outputName: 'Virtual-1',
         outputPosition: {x: 0, y: 0}, ...extra};
 }
+{
+    const f = fixture();
+    const right = {name: 'Other', geometry: {x: 1280, y: 0, width: 1280, height: 800}};
+    f.workspace.screens.push(right);
+    const original = {...f.target.frameGeometry};
+    const state = savedState({version: 4, outputName: right.name, screenChanged: true});
+    assert.equal(f.restoreImmediately(state), true);
+    assert.equal(f.target.output, right);
+    assert.deepEqual({...f.target.frameGeometry}, original, 'KWin places the frame on a differently sized output');
+    state.screenChanged = false;
+    assert.equal(f.restoreImmediately(state), true);
+    assert.equal(f.target.frameGeometry.x, 1380, 'v4 positions are offsets within the selected role');
+}
+
 function testSignal() {
     const callbacks = new Set();
     return {connect(fn) { callbacks.add(fn); }, disconnect(fn) { callbacks.delete(fn); },
@@ -305,7 +319,7 @@ for (const extra of [{}, {desktopIds: ['removed']}, {onAllDesktops: true}]) {
     assert.deepEqual({...f.target.frameGeometry}, {x: 100, y: 80, width: 640, height: 480});
     assert.equal(f.workspace.activeWindow, f.target);
     assert.equal(f.calls.length, 0);
-    assert.throws(() => f.restoreImmediately(savedState({version: 4})), /Invalid saved position/);
+    assert.throws(() => f.restoreImmediately(savedState({version: 5})), /Invalid saved position/);
 }
 {
     const f = fixture();

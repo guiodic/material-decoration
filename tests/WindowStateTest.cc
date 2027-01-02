@@ -107,6 +107,7 @@ signals:
     void outputRemoved(QObject *output);
     void outputAdded(QObject *output);
     void outputsChanged();
+    void screenOrderChanged();
     void desktopsChanged();
     void desktopLayoutChanged();
 };
@@ -167,12 +168,11 @@ class WindowStateTest : public QObject {
     Q_OBJECT
     ScopeWorkspace defaultWorkspace;
     QObject defaultOutput;
-    QString currentScope() const {
-        const auto scope = Material::WindowStateScope::self()->current();
-        return scope.isEmpty() ? Material::windowConfigurationScope(testWorkspace) : scope;
-    }
+    QString primaryRole() const { return QStringLiteral("primary"); }
     void setup(KWin::WaylandWindow &window, const QString &app) {
         window.setProperty("desktopFileName", app);
+        auto *output = testWorkspace ? testWorkspace->property("screens").toList().value(0).value<QObject *>() : nullptr;
+        window.setProperty("output", QVariant::fromValue(output ? output : &defaultOutput));
         window.setProperty("normalWindow", true);
         window.setProperty("maximizeMode", 0);
         window.setProperty("frameGeometry", QVariant::fromValue(NativeRectangle{40, 60, 800, 500}));
@@ -305,7 +305,7 @@ private slots:
             QList<QObject *>{} : QList<QObject *>{&other}));
         auto saved = Material::captureWindowState(&window);
         saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         const auto key = Material::windowStateKey(&window);
         QVERIFY(Material::writeWindowState(key, saved, scope));
         const auto preparations = prepareRequests.size();
@@ -354,7 +354,7 @@ private slots:
         defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&other}));
         auto saved = Material::captureWindowState(&window);
         saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true, false, true);
@@ -362,7 +362,7 @@ private slots:
         if (change == "identity" || change == "tag") {
             if (change == "tag") window.setProperty("tag", "preferences");
             else window.setProperty("desktopFileName", QString(app + ".Final"));
-            QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, currentScope()));
+            QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, primaryRole()));
         }
         if (change == "policy") Material::configureWindowState(&decoration, true, true, true, false, false);
         if (change == "closed") other.setProperty("deleted", true);
@@ -384,7 +384,7 @@ private slots:
         setup(other, app);
         defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(additional ?
             QList<QObject *>{&other} : QList<QObject *>{}));
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         window.setProperty("tag", "preferences");
         const auto key = Material::windowStateKey(&window);
         auto state = Material::captureWindowState(&window);
@@ -407,7 +407,7 @@ private slots:
         setup(other, app);
         other.setProperty("tag", "main");
         defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&other}));
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         const auto untagged = Material::windowStateKey(&window);
         auto saved = Material::captureWindowState(&window);
         saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
@@ -445,7 +445,7 @@ private slots:
         defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(sibling ? QList<QObject *>{&other} : QList<QObject *>{}));
         auto saved = Material::captureWindowState(&window);
         saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), saved, primaryRole()));
         QScopedValueRollback workspace(testWorkspace, static_cast<QObject *>(nullptr));
         const auto preparations = prepareCalls;
         const auto restores = immediateRequests.size();
@@ -470,7 +470,7 @@ private slots:
         QScopedValueRollback availability(immediateAvailable, true);
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.NoWorkspace." + QUuid::createUuid().toString());
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         const auto key = Material::windowStateKey(&window);
         auto saved = Material::captureWindowState(&window);
         saved.insert("position", QVariantMap{{"x", 200}, {"y", 250}});
@@ -501,7 +501,7 @@ private slots:
         setup(window, app);
         setup(other, app);
         window.setProperty("desktops", original);
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true, false, true);
@@ -572,7 +572,7 @@ private slots:
         QCOMPARE(workspaceLookups, lookups);
         Material::configureWindowState(&firstDecoration, true);
         QCOMPARE(workspace.topologyListeners(), 1);
-        QCOMPARE(scope->current(), Material::windowConfigurationScope(&workspace));
+        QCOMPARE(scope->role("A"), primaryRole());
         workspace.removeOutput(&output);
         QCOMPARE(snapshots.size(), 1);
         Material::configureWindowState(&firstDecoration, false);
@@ -592,7 +592,7 @@ private slots:
         window.setProperty("minimized", false);
         defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&window}));
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
         const auto preparations = prepareCalls;
         const auto restores = immediateRequests.size();
@@ -613,7 +613,7 @@ private slots:
         QScopedValueRollback restoreAvailability(immediateAvailable, true);
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.DefaultPolicy." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto prepared = prepareRequests.size();
@@ -649,14 +649,14 @@ private slots:
             KWin::WaylandWindow window;
             setup(window, "org.example.SnapPolicy." + QUuid::createUuid().toString());
             const auto key = Material::windowStateKey(&window);
-            QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), currentScope()));
+            QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), primaryRole()));
             MaterialTest::Bridge bridge;
             StateDecoration decoration(&window, &bridge);
             Material::configureWindowState(&decoration, true, true, false, false, false, enabled);
             window.map();
             QCOMPARE(immediateRequests.last().value("restoreWindowTiling").toBool(), enabled);
             window.close();
-            QVERIFY(!Material::readWindowState(key, currentScope()).contains("restoreWindowTiling"));
+            QVERIFY(!Material::readWindowState(key, primaryRole()).contains("restoreWindowTiling"));
         }
     }
     void restoresWithCurrentPolicy_data() {
@@ -677,7 +677,7 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Policy." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto prepared = prepareRequests.size();
@@ -691,7 +691,7 @@ private slots:
         QCOMPARE(immediateRequests.last().value("rememberScreen").toBool(), screen);
         QCOMPARE(immediateRequests.last().value("rememberDesktop").toBool(), desktop);
         window.close();
-        const auto saved = Material::readWindowState(key, currentScope());
+        const auto saved = Material::readWindowState(key, primaryRole());
         QVERIFY(!saved.contains("rememberScreen"));
         QVERIFY(!saved.contains("rememberDesktop"));
     }
@@ -700,7 +700,7 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.ResizeOtherTiles." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
@@ -731,7 +731,7 @@ private slots:
         QScopedValueRollback desktops(preparedDesktops, QVariant::fromValue(QList<QObject *>{&savedDesktop}));
         window.setProperty("desktops", original);
         window.setProperty("minimized", false);
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
@@ -769,7 +769,7 @@ private slots:
         auto state = Material::captureWindowState(&window);
         state.insert("onAllDesktops", false);
         state.insert("desktopIds", QStringList{"saved"});
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), state, currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), state, primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
@@ -851,7 +851,7 @@ private slots:
         window.setProperty("minimized", false);
         auto state = Material::captureWindowState(&window);
         state.insert("desktopIds", QStringList{"saved"});
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), state, currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), state, primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, enabledInitially, true, false);
@@ -920,7 +920,7 @@ private slots:
         setup(window, app + ".Initial");
         setup(future, app);
         future.setProperty("frameGeometry", QRectF(400, 250, 800, 500));
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&future), Material::captureWindowState(&future), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&future), Material::captureWindowState(&future), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
@@ -948,19 +948,38 @@ private slots:
         window.setProperty("maximizeMode", 3);
         window.setProperty("fullScreen", true);
         const auto state = Material::captureWindowState(&window);
-        QCOMPARE(state.value("position").toMap().value("x").toDouble(), 40);
+        QCOMPARE(state.value("position").toMap().value("x").toDouble(), -1880);
         QVERIFY(!state.contains("geometry"));
-        QVERIFY(!QJsonDocument::fromVariant(state).toJson().contains("width"));
-        QVERIFY(!QJsonDocument::fromVariant(state).toJson().contains("height"));
+        QVERIFY(!state.value("position").toMap().contains("width"));
+        QVERIFY(!state.value("position").toMap().contains("height"));
         QCOMPARE(state.value("desktopIds").toStringList(), QStringList{"desktop-uuid"});
-        QCOMPARE(state.value("outputPosition").toMap().value("x").toDouble(), 1920);
+        QCOMPARE(state.value("screenSize").toMap().value("width").toDouble(), 1280);
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
-        const auto saved = Material::readWindowState(key, currentScope());
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+        const auto saved = Material::readWindowState(key, primaryRole());
+        QVERIFY(!saved.contains("outputName"));
+        QVERIFY(!saved.contains("outputPosition"));
+        QCOMPARE(saved.value("position"), state.value("position"));
         QVERIFY(!saved.contains("maximizeMode"));
         QVERIFY(!saved.contains("fullScreen"));
-        QVERIFY(!Material::writeWindowState(key, {{"version", 3}, {"position", QVariantMap{{"x", 1}}}}, currentScope()));
-        QCOMPARE(Material::readWindowState(key, currentScope()), saved);
+        QVERIFY(!Material::writeWindowState(key, {{"version", 3}, {"position", QVariantMap{{"x", 1}}}}, primaryRole()));
+        QCOMPARE(Material::readWindowState(key, primaryRole()), saved);
+    }
+    void persistsOnlyExplicitAllDesktops() {
+        KWin::WaylandWindow window;
+        setup(window, "org.example.StateTest.AllDesktops");
+        const auto key = Material::windowStateKey(&window);
+        const auto scope = primaryRole();
+        const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+        const auto group = KConfigGroup(config, key).group("Outputs").group(scope);
+        for (bool all : {true, false}) {
+            window.setProperty("onAllDesktops", all);
+            QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
+            const auto json = QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object();
+            QCOMPARE(json.contains("onAllDesktops"), all);
+            if (all) QCOMPARE(json.value("onAllDesktops"), QJsonValue(true));
+            QCOMPARE(Material::readWindowState(key, scope).value("onAllDesktops"), QVariant(all));
+        }
     }
     void rejectsUnsupportedStateVersions() {
         const QString key = "unsupported-" + QUuid::createUuid().toString();
@@ -968,14 +987,15 @@ private slots:
         setup(window, "org.example.StateTest.Unsupported");
         const auto current = Material::captureWindowState(&window);
         auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
-        auto group = KConfigGroup(config, key).group("Configurations").group(currentScope());
-        for (int version : {1, 2, 4}) {
+        auto group = KConfigGroup(config, key).group("Outputs").group(primaryRole());
+        for (int version : {1, 2, 3, 5}) {
             auto state = current;
+            KConfigGroup(config, key).writeEntry("Version", version);
             state.insert("version", version);
             group.writeEntry("State", QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact));
             QVERIFY(MaterialTest::syncConfig(config));
-            QVERIFY(Material::readWindowState(key, currentScope()).isEmpty());
-            QVERIFY(!Material::writeWindowState(key, state, currentScope()));
+            QVERIFY(Material::readWindowState(key, primaryRole()).isEmpty());
+            QVERIFY(!Material::writeWindowState(key, state, primaryRole()));
         }
     }
     void capturesNativeTileBindings() {
@@ -990,8 +1010,8 @@ private slots:
         QCOMPARE(state.value("tile").toMap().value("kind").toString(), "quick");
         QCOMPARE(state.value("tile").toMap().value("edges").toInt(), 2);
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
-        QCOMPARE(Material::readWindowState(key, currentScope()).value("tile"), state.value("tile"));
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+        QCOMPARE(Material::readWindowState(key, primaryRole()).value("tile"), state.value("tile"));
         QObject root, first, custom;
         root.setProperty("tiles", QVariant::fromValue(QList<QObject *>{&first, &custom}));
         custom.setProperty("parent", QVariant::fromValue(&root));
@@ -1000,8 +1020,8 @@ private slots:
         state = Material::captureWindowState(&window);
         QCOMPARE(state.value("tile").toMap().value("kind").toString(), "custom");
         QCOMPARE(state.value("tile").toMap().value("path").toList().first().toInt(), 1);
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
-        QCOMPARE(Material::readWindowState(key, currentScope()).value("tile"), state.value("tile"));
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+        QCOMPARE(Material::readWindowState(key, primaryRole()).value("tile"), state.value("tile"));
     }
     void keepsTileBindingWhenCloseCleanupClearsTheProperty() {
         for (bool unsnap : {false, true}) {
@@ -1021,7 +1041,7 @@ private slots:
             if (unsnap) window.changedTile();
             window.setProperty("deleted", true);
             window.close();
-            QCOMPARE(Material::readWindowState(Material::windowStateKey(&window), currentScope()).contains("tile"), !unsnap);
+            QCOMPARE(Material::readWindowState(Material::windowStateKey(&window), primaryRole()).contains("tile"), !unsnap);
         }
     }
     void findsNativeTileWhenRequestedTileIsInactive() {
@@ -1073,8 +1093,8 @@ private slots:
         window.setProperty("tile", QVariant::fromValue<QObject *>(&tile));
         const auto state = Material::captureWindowState(&window);
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
-        const auto savedTile = Material::readWindowState(key, currentScope()).value("tile").toMap();
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+        const auto savedTile = Material::readWindowState(key, primaryRole()).value("tile").toMap();
         QCOMPARE(savedTile.value("edges").toInt(), edges);
         const auto saved = savedTile.value("region").toMap();
         QCOMPARE(saved.value("x").toDouble(), region.x());
@@ -1094,8 +1114,8 @@ private slots:
         tiles[0].setProperty("relativeGeometry", QRectF(0, 0, 0.65, 0.85));
         window.setProperty("tile", QVariant::fromValue<QObject *>(&tiles[0]));
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), currentScope()));
-        const auto saved = Material::readWindowState(key, currentScope()).value("tile").toMap();
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), primaryRole()));
+        const auto saved = Material::readWindowState(key, primaryRole()).value("tile").toMap();
         QCOMPARE(saved.value("edges").toInt(), 2); // Still left, not top-left.
         QCOMPARE(saved.value("region").toMap().value("height").toDouble(), 0.85);
     }
@@ -1111,8 +1131,8 @@ private slots:
                 {{"x", 0}, {"y", 0}, {"width", 0.6}, {"height", 1.2}},
                 {{"x", 0}, {"y", 0}, {"width", std::numeric_limits<double>::infinity()}, {"height", 1}}}) {
             state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 2}, {"region", region}});
-            QVERIFY(Material::writeWindowState(key, state, currentScope()));
-            const auto saved = Material::readWindowState(key, currentScope()).value("tile").toMap();
+            QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+            const auto saved = Material::readWindowState(key, primaryRole()).value("tile").toMap();
             QCOMPARE(saved.value("kind").toString(), "quick");
             QCOMPARE(saved.value("edges").toInt(), 2);
             QVERIFY(!saved.contains("region"));
@@ -1150,7 +1170,7 @@ private slots:
         window.finishInteraction();
         window.setProperty("resize", false);
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::readWindowState(key, scope).isEmpty());
         window.setProperty("tile", QVariant::fromValue<QObject *>(nullptr));
         window.close();
@@ -1190,7 +1210,7 @@ private slots:
         window.setProperty("resize", false);
         window.close();
         const auto saved = Material::readWindowState(Material::windowStateKey(&window),
-            currentScope()).value("tile").toMap();
+            primaryRole()).value("tile").toMap();
         QCOMPARE(saved.value("edges").toInt(), 2);
         QCOMPARE(saved.contains("region"), action == "resize");
         if (action == "resize") QCOMPARE(saved.value("region").toMap().value("width").toDouble(), .65);
@@ -1216,7 +1236,7 @@ private slots:
         state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 2},
             {"region", QVariantMap{{"x", 0}, {"y", 0}, {"width", .65}, {"height", 1}}}});
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::writeWindowState(key, state, scope));
         QScopedValueRollback hook(immediateHook, std::function<void()>([&] {
             window.setProperty("tile", QVariant::fromValue<QObject *>(&tile));
@@ -1270,7 +1290,7 @@ private slots:
             state.insert("tile", savedTile);
         }
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::writeWindowState(key, state, scope));
         QScopedValueRollback hook(immediateHook, std::function<void()>([&] {
             window.setProperty("tile", QVariant::fromValue<QObject *>(&tile));
@@ -1338,7 +1358,7 @@ private slots:
         Material::configureWindowState(&decoration, true);
         window.close();
         const auto saved = Material::readWindowState(Material::windowStateKey(&window),
-            currentScope()).value("tile").toMap();
+            primaryRole()).value("tile").toMap();
         QCOMPARE(saved.value("kind").toString(), "custom");
         QCOMPARE(saved.contains("normalSize"), matches);
         if (matches) QCOMPARE(saved.value("normalSize").toMap().value("width").toInt(), 900);
@@ -1364,7 +1384,7 @@ private slots:
         savedTile.insert("normalSize", QVariantMap{{"width", 900}, {"height", 650}});
         state.insert("tile", savedTile);
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::writeWindowState(key, state, scope));
         const auto before = Material::readWindowState(key, scope);
         defaultWorkspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&window}));
@@ -1394,16 +1414,16 @@ private slots:
         const auto key = Material::windowStateKey(&window);
         const QVariantMap size{{"width", 900.5}, {"height", 650.25}};
         state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 2}, {"normalSize", size}});
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
-        QCOMPARE(Material::readWindowState(key, currentScope()).value("tile").toMap().value("normalSize").toMap(), size);
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+        QCOMPARE(Material::readWindowState(key, primaryRole()).value("tile").toMap().value("normalSize").toMap(), size);
         for (const auto &bad : {QVariantMap{{"width", 0}, {"height", 500}}, QVariantMap{{"width", -1}, {"height", 500}}, QVariantMap{{"width", 900}}}) {
             state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 2}, {"normalSize", bad}});
-            QVERIFY(Material::writeWindowState(key, state, currentScope()));
-            QVERIFY(!Material::readWindowState(key, currentScope()).value("tile").toMap().contains("normalSize"));
+            QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+            QVERIFY(!Material::readWindowState(key, primaryRole()).value("tile").toMap().contains("normalSize"));
         }
         state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 6}, {"normalSize", size}});
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
-        QVERIFY(!Material::readWindowState(key, currentScope()).contains("tile"));
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
+        QVERIFY(!Material::readWindowState(key, primaryRole()).contains("tile"));
     }
     void remembersNormalSizeAcrossTilingAndMaximizing_data() {
         QTest::addColumn<bool>("maximizeFirst");
@@ -1447,7 +1467,7 @@ private slots:
         window.changedTile();
         QCoreApplication::processEvents();
         window.close();
-        auto state = Material::readWindowState(Material::windowStateKey(&window), currentScope());
+        auto state = Material::readWindowState(Material::windowStateKey(&window), primaryRole());
         QCOMPARE(state.value("tile").toMap().value("normalSize").toMap(), (QVariantMap{{"width", 900}, {"height", 650}}));
         // A tile-to-tile resize must preserve the original normal dimensions.
         window.setProperty("frameGeometry", QRectF(0, 0, 450, 800));
@@ -1455,7 +1475,7 @@ private slots:
         window.changedTile();
         QCoreApplication::processEvents();
         window.close();
-        QCOMPARE(Material::readWindowState(Material::windowStateKey(&window), currentScope()).value("tile"), state.value("tile"));
+        QCOMPARE(Material::readWindowState(Material::windowStateKey(&window), primaryRole()).value("tile"), state.value("tile"));
         // After unsnapping, normal sizes can change again and floating saves
         // must never acquire dimensions from this observer.
         window.setProperty("tile", QVariant::fromValue<QObject *>(nullptr));
@@ -1467,7 +1487,7 @@ private slots:
         window.changedTile();
         QCoreApplication::processEvents();
         window.close();
-        state = Material::readWindowState(Material::windowStateKey(&window), currentScope());
+        state = Material::readWindowState(Material::windowStateKey(&window), primaryRole());
         QVERIFY(!state.contains("tile"));
         QVERIFY(!state.contains("normalSize"));
         QVERIFY(!state.contains("width"));
@@ -1480,7 +1500,7 @@ private slots:
         auto state = Material::captureWindowState(&window);
         state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 2}, {"normalSize", size}});
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, state, currentScope()));
+        QVERIFY(Material::writeWindowState(key, state, primaryRole()));
         KWin::QuickRootTile root;
         KWin::Tile tile;
         root.bind(&tile);
@@ -1505,18 +1525,19 @@ private slots:
         immediateHook = {};
         QCoreApplication::processEvents();
         window.close();
-        QCOMPARE(Material::readWindowState(key, currentScope()).value("tile").toMap().value("normalSize").toMap(), size);
+        QCOMPARE(Material::readWindowState(key, primaryRole()).value("tile").toMap().value("normalSize").toMap(), size);
     }
     void newSiblingSizeHint_data() {
         QTest::addColumn<QString>("scenario");
-        for (const auto *scenario : {"matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
+        for (const auto *scenario : {"snapshot-retry", "matching", "different-size", "different-identity", "excluded-source", "special-target", "fixed-target", "uncommitted-source", "ambiguous-source", "kwin-placement", "kwin-placement-retry", "kwin-placement-retry-target-closed", "kwin-placement-retry-late-tag",
                                      "kwin-placement-retry-scope-change", "kwin-placement-retry-late-sibling", "kwin-placement-retry-sibling-closed"})
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
     }
     void newSiblingSizeHint() {
         QFETCH(QString, scenario);
         QObject output, workspace;
-        if (scenario.startsWith("kwin-placement")) workspace.setProperty("screens", defaultWorkspace.property("screens"));
+        const bool snapshotRetry = scenario == "snapshot-retry";
+        if (snapshotRetry || scenario.startsWith("kwin-placement")) workspace.setProperty("screens", defaultWorkspace.property("screens"));
         QScopedValueRollback restoreWorkspace(testWorkspace, &workspace);
         KWin::WaylandWindow source, target;
         const auto app = "org.example.StateTest.Sibling." + QUuid::createUuid().toString();
@@ -1566,12 +1587,12 @@ private slots:
             workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&source, &extra}));
         }
         const bool keepPlacement = scenario.startsWith("kwin-placement");
-        const bool delayedScript = scenario.startsWith("kwin-placement-retry");
+        const bool delayedScript = snapshotRetry || scenario.startsWith("kwin-placement-retry");
         if (keepPlacement) {
             auto saved = Material::captureWindowState(&target);
             saved.insert("position", QVariantMap{{"x", 999}, {"y", 500}});
             saved.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 4}});
-            QVERIFY(Material::writeWindowState(Material::windowStateKey(&source), saved, currentScope()));
+            QVERIFY(Material::writeWindowState(Material::windowStateKey(&source), saved, primaryRole()));
         }
         const bool lateSibling = scenario == "kwin-placement-retry-late-sibling";
         if (lateSibling) workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{}));
@@ -1583,22 +1604,34 @@ private slots:
         stacking.append(QVariant::fromValue<QObject *>(&target));
         workspace.setProperty("stackingOrder", stacking);
         target.map();
+        if (snapshotRetry) {
+            const auto scope = primaryRole();
+            const auto key = Material::windowStateKey(&target);
+            QVERIFY(Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {}));
+            QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toInt(), 100);
+            const auto calls = immediateCalls;
+            QTRY_VERIFY(immediateCalls > calls);
+            target.setProperty("frameGeometry", QRectF(300, 200, 640, 800));
+            target.close();
+            QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toInt(), 300);
+            return;
+        }
         if (delayedScript) {
             QCOMPARE(immediateRequests.size(), count);
             if (lateSibling || scenario == "kwin-placement-retry-scope-change") {
-                const auto before = currentScope();
+                const auto before = Material::WindowStateScope::self()->current();
                 output.setProperty("name", "replacement");
                 output.setProperty("geometry", QRect(0, 0, 1920, 1080));
                 workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
-                const auto after = Material::windowConfigurationScope(&workspace);
-                QVERIFY(before != after);
+                const auto after = primaryRole();
+                target.setProperty("output", QVariant::fromValue(&output));
                 const auto key = Material::windowStateKey(&target);
                 auto state = Material::captureWindowState(&target);
                 state.insert("position", QVariantMap{{"x", 400}, {"y", 300}});
                 QVERIFY(Material::writeWindowState(key, state, after));
                 const auto saved = Material::readWindowState(key, after);
                 QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
-                QCOMPARE(currentScope(), after);
+                QVERIFY(before != Material::WindowStateScope::self()->current());
                 if (lateSibling) workspace.setProperty("stackingOrder", QVariant::fromValue(QList<QObject *>{&source, &target}));
                 const auto calls = immediateCalls;
                 QTRY_VERIFY(immediateCalls > calls);
@@ -1608,7 +1641,7 @@ private slots:
             }
             if (lateTag || scenario == "kwin-placement-retry-target-closed") {
                 target.close();
-                const auto saved = Material::readWindowState(Material::windowStateKey(&target), currentScope());
+                const auto saved = Material::readWindowState(Material::windowStateKey(&target), primaryRole());
                 QCOMPARE(saved.value("position").toMap(), (QVariantMap{{"x", 100}, {"y", 100}}));
                 return;
             }
@@ -1635,7 +1668,7 @@ private slots:
             QCOMPARE(hint.value("normalSize").toMap(), (QVariantMap{{"width", 800}, {"height", 500}}));
             QCOMPARE(hint.value("tileSize").toMap(), (QVariantMap{{"width", 640}, {"height", 800}}));
             // A live sibling can provide this information before any close/save.
-            if (!keepPlacement) QVERIFY(Material::readWindowState(Material::windowStateKey(&source), currentScope()).isEmpty());
+            if (!keepPlacement) QVERIFY(Material::readWindowState(Material::windowStateKey(&source), primaryRole()).isEmpty());
         } else {
             QCOMPARE(immediateRequests.size(), count);
         }
@@ -1669,7 +1702,7 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.DecorationlessConflict." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         if (existingState) QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
         const auto before = Material::readWindowState(key, scope);
         MaterialTest::Bridge bridge;
@@ -1681,7 +1714,7 @@ private slots:
         MaterialTest::syncConfig(kwin);
         QTRY_COMPARE(provider->rememberWindowPositionsEnabled(), blocked);
         window.setProperty("frameGeometry", QRectF(120, 150, 900, 700));
-        if (snapshot) QVERIFY(Material::snapshotWindowStates(scope, {}));
+        if (snapshot) QVERIFY(Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {}));
         else window.close();
         const auto after = Material::readWindowState(key, scope);
         if (blocked) QCOMPARE(after, before);
@@ -1727,20 +1760,25 @@ private slots:
         MaterialTest::syncConfig(kwin);
         QTRY_VERIFY(provider->rememberWindowPositionsEnabled());
         output.setProperty("geometry", QRect(0, 0, 1920, 1080));
-        const auto scope = Material::windowConfigurationScope(&workspace);
+        const auto scope = primaryRole();
         const auto legacy = Material::windowConfigurationScope(&workspace, true);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), legacy));
-        const auto saved = Material::readWindowState(key, legacy);
-        QVERIFY(!saved.isEmpty());
+        auto old = Material::captureWindowState(&window);
+        old.insert("version", 3);
+        old.insert("outputPosition", QVariantMap{{"x", 0}, {"y", 0}});
+        const auto saved = QJsonDocument::fromVariant(old).toJson(QJsonDocument::Compact);
+        auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+        auto group = KConfigGroup(config, key).group("Configurations").group(legacy);
+        group.writeEntry("State", saved);
+        QVERIFY(MaterialTest::syncConfig(config));
         QVERIFY(QMetaObject::invokeMethod(Material::WindowStateScope::self(), "changed", Qt::DirectConnection));
         QVERIFY(Material::readWindowState(key, scope).isEmpty());
-        QCOMPARE(Material::readWindowState(key, legacy), saved);
+        QCOMPARE(group.readEntry("State", QByteArray()), saved);
         plugins.writeEntry("rememberwindowpositionsEnabled", false);
         MaterialTest::syncConfig(kwin);
         QTRY_VERIFY(!provider->rememberWindowPositionsEnabled());
         window.close();
         QVERIFY(Material::readWindowState(key, scope).isEmpty());
-        QCOMPARE(Material::readWindowState(key, legacy), saved);
+        QCOMPARE(group.readEntry("State", QByteArray()), saved);
     }
     void savesOnlyOnCloseAndSurvivesDecorationRemoval() {
         KWin::WaylandWindow window;
@@ -1750,13 +1788,13 @@ private slots:
         Material::configureWindowState(decoration, true, true, true);
         const auto key = Material::windowStateKey(&window);
         QCoreApplication::processEvents();
-        QVERIFY(Material::readWindowState(key, currentScope()).isEmpty());
+        QVERIFY(Material::readWindowState(key, primaryRole()).isEmpty());
         window.setProperty("frameGeometry", QVariant::fromValue(NativeRectangle{120, 150, 900, 700}));
-        QVERIFY(Material::readWindowState(key, currentScope()).isEmpty());
+        QVERIFY(Material::readWindowState(key, primaryRole()).isEmpty());
         delete decoration;
         window.close();
         // Direct connection: no event loop iteration is needed to persist state.
-        QCOMPARE(Material::readWindowState(key, currentScope()).value("position").toMap().value("x").toDouble(), 120);
+        QCOMPARE(Material::readWindowState(key, primaryRole()).value("position").toMap().value("x").toDouble(), 120);
     }
     void disabledNeverRestoresOrWrites() {
         KWin::WaylandWindow window;
@@ -1764,8 +1802,8 @@ private slots:
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), currentScope()));
-        const auto saved = Material::readWindowState(key, currentScope());
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), primaryRole()));
+        const auto saved = Material::readWindowState(key, primaryRole());
         const auto count = immediateRequests.size();
         Material::configureWindowState(&decoration, false);
         window.map();
@@ -1773,13 +1811,13 @@ private slots:
         QCOMPARE(immediateRequests.size(), count);
         window.setProperty("frameGeometry", QRectF(200, 200, 1000, 700));
         window.close();
-        QCOMPARE(Material::readWindowState(key, currentScope()), saved);
+        QCOMPARE(Material::readWindowState(key, primaryRole()), saved);
     }
     void restoresOnceAndRespectsDisabling() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Restore." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = immediateRequests.size();
@@ -1791,16 +1829,16 @@ private slots:
         Material::configureWindowState(&decoration, true, true, true);
         QCoreApplication::processEvents();
         QCOMPARE(immediateRequests.size(), count + 1);
-        const auto saved = Material::readWindowState(key, currentScope());
+        const auto saved = Material::readWindowState(key, primaryRole());
         Material::configureWindowState(&decoration, false);
         window.setProperty("frameGeometry", QRectF(200, 200, 1000, 700));
         window.close();
-        QCOMPARE(Material::readWindowState(key, currentScope()), saved);
+        QCOMPARE(Material::readWindowState(key, primaryRole()), saved);
     }
     void retriesWhenSynchronousScriptBecomesAvailable() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Retry." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = immediateRequests.size();
@@ -1821,7 +1859,7 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Cancel." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = immediateRequests.size();
@@ -1837,14 +1875,14 @@ private slots:
         QCOMPARE(window.property("frameGeometry").toRectF(), geometry);
         // Cancellation affects only restoration, not saving the user's choice.
         window.close();
-        const auto saved = Material::readWindowState(key, currentScope()).value("position").toMap();
+        const auto saved = Material::readWindowState(key, primaryRole()).value("position").toMap();
         QCOMPARE(saved.value("x").toDouble(), geometry.x());
         QCOMPARE(saved.value("y").toDouble(), geometry.y());
     }
     void applicationGeometryChangeDoesNotCancelPendingRestore() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.AppMove." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = immediateRequests.size();
@@ -1858,7 +1896,7 @@ private slots:
     void doesNotRetryExecutionFailure() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Failure." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = immediateRequests.size();
@@ -1894,7 +1932,7 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.ProtectSaved." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         auto state = Material::captureWindowState(&window);
         state.insert("tile", QVariantMap{{"kind", "quick"}, {"edges", 2},
             {"normalSize", QVariantMap{{"width", 900}, {"height", 650}}}});
@@ -1911,7 +1949,7 @@ private slots:
             window.setProperty("frameGeometry", QRectF(500, 400, 900, 650));
             window.finishInteraction();
         }
-        if (snapshot) Material::snapshotWindowStates(scope, {});
+        if (snapshot) Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {});
         else window.close();
         if (manual) {
             QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toInt(), 500);
@@ -1925,12 +1963,12 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.NewWithoutScript." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
         window.map();
-        Material::snapshotWindowStates(scope, {});
+        Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {});
         QVERIFY(!Material::readWindowState(key, scope).isEmpty());
         // A snapshot created by this same new window must not prevent its
         // later close from recording the final placement.
@@ -1963,7 +2001,7 @@ private slots:
         setup(first, app);
         setup(last, app);
         const auto key = Material::windowStateKey(&first);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         if (savedBeforeOpening) QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&first), scope));
         const auto initial = Material::readWindowState(key, scope);
         MaterialTest::Bridge firstBridge, lastBridge;
@@ -1977,7 +2015,7 @@ private slots:
         last.setProperty("frameGeometry", QRectF(500, 400, 800, 500));
         first.close();
         first.setProperty("deleted", true);
-        if (snapshot) Material::snapshotWindowStates(scope, {});
+        if (snapshot) Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {});
         last.close();
         const auto saved = Material::readWindowState(key, scope);
         if (savedBeforeOpening && !available) QCOMPARE(saved, initial);
@@ -1986,7 +2024,7 @@ private slots:
     void snapshotBatchesWindowsAndCloseStillSyncs() {
         const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
         QVERIFY(MaterialTest::syncConfig(config));
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         KWin::WaylandWindow windows[3];
         MaterialTest::Bridge bridges[3];
         QStringList keys;
@@ -2001,7 +2039,7 @@ private slots:
         }
         const auto diskState = [&](const QString &key) {
             KConfig disk(config->name(), KConfig::SimpleConfig);
-            const auto group = KConfigGroup(&disk, key).group("Configurations").group(scope);
+            const auto group = KConfigGroup(&disk, key).group("Outputs").group(scope);
             return QJsonDocument::fromJson(group.readEntry("State", QByteArray())).object().toVariantMap();
         };
         bool dirtyDuringSnapshot = false;
@@ -2015,7 +2053,7 @@ private slots:
                     onDiskDuringSnapshot += !diskState(key).isEmpty();
                 }
             });
-        QVERIFY(Material::snapshotWindowStates(scope, {}));
+        QVERIFY(Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {}));
         QVERIFY(dirtyDuringSnapshot);
         QCOMPARE(queued, 3);
         QCOMPARE(onDiskDuringSnapshot, 0);
@@ -2033,14 +2071,14 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.SaveAfterRestore." + QUuid::createUuid().toString());
         const auto key = Material::windowStateKey(&window);
-        const auto scope = currentScope();
+        const auto scope = primaryRole();
         QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
         window.map();
         window.setProperty("frameGeometry", QRectF(600, 450, 800, 500));
-        Material::snapshotWindowStates(scope, {});
+        Material::snapshotWindowStates(Material::WindowStateScope::self()->current(), {});
         QCOMPARE(Material::readWindowState(key, scope).value("position").toMap().value("x").toInt(), 600);
         window.setProperty("frameGeometry", QRectF(620, 470, 800, 500));
         window.close();
@@ -2049,7 +2087,7 @@ private slots:
     void restoresBeforeMappingSignalReturns() {
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Immediate." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
@@ -2066,7 +2104,7 @@ private slots:
             KWin::WaylandWindow window;
             setup(window, "org.example.StateTest.Prepare." + QUuid::createUuid().toString());
             window.setProperty("minimized", initiallyMinimized);
-            QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+            QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
             MaterialTest::Bridge bridge;
             StateDecoration decoration(&window, &bridge);
             QScopedValueRollback available(prepareAvailable, true);
@@ -2089,7 +2127,7 @@ private slots:
         const auto original = QVariant::fromValue(QList<QObject *>{&oldDesktop});
         window.setProperty("desktops", original);
         window.setProperty("minimized", false);
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         QScopedValueRollback desktops(preparedDesktops, QVariant::fromValue(QList<QObject *>{&newDesktop}));
@@ -2113,7 +2151,7 @@ private slots:
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.LatePrepare." + QUuid::createUuid().toString());
         window.setProperty("minimized", false);
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         Material::configureWindowState(&decoration, true, true, true);
@@ -2132,7 +2170,7 @@ private slots:
             QScopedValueRollback available(prepareAvailable, false);
             KWin::WaylandWindow window;
             setup(window, "org.example.StateTest.StopPrepare." + QUuid::createUuid().toString());
-            QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+            QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
             MaterialTest::Bridge bridge;
             StateDecoration decoration(&window, &bridge);
             Material::configureWindowState(&decoration, true, true, true);
@@ -2152,7 +2190,7 @@ private slots:
         QScopedValueRollback succeeds(prepareSucceeds, false);
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.FailedPrepare." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = prepareCalls;
@@ -2164,7 +2202,7 @@ private slots:
         QScopedValueRollback available(prepareAvailable, false);
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.PrepareBudget." + QUuid::createUuid().toString());
-        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), currentScope()));
+        QVERIFY(Material::writeWindowState(Material::windowStateKey(&window), Material::captureWindowState(&window), primaryRole()));
         MaterialTest::Bridge bridge;
         StateDecoration decoration(&window, &bridge);
         const auto count = prepareCalls;
@@ -2174,56 +2212,93 @@ private slots:
         QTest::qWait(120);
         QCOMPARE(prepareCalls, count + 100);
     }
-    void configurationIdentityAndScopedStorage() {
+    void directionalRoles() {
         ScopeWorkspace workspace;
-        QObject a, b, desktop;
-        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0, 0, 1280, 800));
-        b.setProperty("name", "B"); b.setProperty("geometry", QRect(1280, 0, 1280, 800));
-        desktop.setProperty("id", "desktop-1");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
-        workspace.setProperty("desktopGridWidth", 1);
-        workspace.setProperty("desktopGridHeight", 1);
-        const auto ab = Material::windowConfigurationScope(&workspace);
-        QVERIFY(!ab.isEmpty());
-        a.setProperty("manufacturer", "New manufacturer");
-        a.setProperty("model", "New model");
-        a.setProperty("serialNumber", "New serial");
-        QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
-        a.setProperty("name", "C");
-        QVERIFY(Material::windowConfigurationScope(&workspace) != ab);
-        a.setProperty("name", "A");
-        a.setProperty("geometry", QRect(0, 0, 1024, 768));
-        QVERIFY(Material::windowConfigurationScope(&workspace) != ab);
-        a.setProperty("geometry", QRect(0, 0, 1280, 800));
-        a.setProperty("devicePixelRatio", 2.0);
-        QVERIFY(Material::windowConfigurationScope(&workspace) != ab);
-        a.setProperty("devicePixelRatio", 1.0);
-        QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&b, &a}));
-        QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
-        workspace.setProperty("currentDesktop", QVariant::fromValue(&desktop));
-        desktop.setProperty("name", "renamed");
-        QCOMPARE(Material::windowConfigurationScope(&workspace), ab);
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QObject screens[7];
+        const QList<QPoint> points{{0,0}, {-1000,0}, {2000,0}, {1000,100}, {0,-800}, {0,800}, {-1000,-1000}};
+        QList<QObject *> list;
+        for (int i = 0; i < points.size(); ++i) {
+            screens[i].setProperty("name", QString::number(i));
+            screens[i].setProperty("geometry", QRect(points[i], QSize(1000,800)));
+            list.append(&screens[i]);
+        }
+        workspace.setProperty("screens", QVariant::fromValue(list));
+        workspace.setProperty("screenOrder", QVariant::fromValue(list));
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        QCOMPARE(tracker->role("0"), "primary");
+        QCOMPARE(tracker->role("1"), "left-1");
+        QCOMPARE(tracker->role("2"), "right-2");
+        QCOMPARE(tracker->role("3"), "right-1");
+        QCOMPARE(tracker->role("4"), "top-1");
+        QCOMPARE(tracker->role("5"), "bottom-1");
+        QCOMPARE(tracker->role("6"), "left-2");
+        list.removeAt(3);
+        workspace.setProperty("screens", QVariant::fromValue(list));
+        Q_EMIT workspace.desktopsChanged();
+        QCOMPARE(tracker->role("2"), "right-1");
+        list.swapItemsAt(0,1);
+        workspace.setProperty("screenOrder", QVariant::fromValue(list));
+        Q_EMIT workspace.screenOrderChanged();
+        QTRY_COMPARE(tracker->role("1"), "primary");
+        QCOMPARE(tracker->role("0"), "right-1");
+    }
+    void rolePreferencesAndFallback() {
+        ScopeWorkspace workspace;
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QScopedValueRollback available(immediateAvailable, true);
+        QObject a,b;
+        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0,0,1280,800));
+        b.setProperty("name", "B"); b.setProperty("geometry", QRect(1280,0,1280,800));
+        const auto both = QVariant::fromValue(QList<QObject *>{&a,&b});
+        workspace.setProperty("screens", both);
+        workspace.setProperty("screenOrder", both);
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        const auto app = QUuid::createUuid().toString();
+        QString key;
+        auto place = [&](QObject *out, int x, bool manual, bool remember = true) {
+            KWin::WaylandWindow w;
+            setup(w, app);
+            key = Material::windowStateKey(&w);
+            w.setProperty("output", QVariant::fromValue(out));
+            MaterialTest::Bridge bridge;
+            StateDecoration decoration(&w, &bridge);
+            Material::configureWindowState(&decoration, true, remember);
+            w.map();
+            if (manual) w.startInteraction();
+            w.setProperty("frameGeometry", QRect(x,50,640,480));
+            if (manual) { w.stepInteraction(); w.finishInteraction(); }
+            w.close();
+        };
+        auto lookup = [&] { return Material::readCurrentWindowState(key, tracker->current()); };
+        place(&b, 1380, false);
+        QCOMPARE(lookup().value("outputName").toString(), "B");
+        QCOMPARE(lookup().value("position").toMap().value("x").toInt(), 100);
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        const auto onlyA = Material::windowConfigurationScope(&workspace);
-        QVERIFY(onlyA != ab);
-        workspace.setProperty("desktopGridHeight", 2);
-        QVERIFY(Material::windowConfigurationScope(&workspace) != onlyA);
-        KWin::WaylandWindow window;
-        setup(window, "org.example.StateTest.Scopes." + QUuid::createUuid().toString());
-        const auto key = Material::windowStateKey(&window);
-        const auto original = Material::captureWindowState(&window);
-        QVERIFY(Material::writeWindowState(key, original, ab));
-        QVERIFY(Material::readWindowState(key, onlyA).isEmpty());
-        window.setProperty("frameGeometry", QRectF(200, 100, 900, 600));
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), onlyA));
-        QCOMPARE(Material::readWindowState(key, ab).value("position"), original.value("position"));
-        QCOMPARE(Material::readWindowState(key, onlyA).value("position").toMap().value("x").toInt(), 200);
-        const auto unscoped = key + "-unscoped";
-        QVERIFY(!Material::writeWindowState(unscoped, original, {}));
-        QVERIFY(Material::readWindowState(key, {}).isEmpty());
-        QVERIFY(!KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"))->hasGroup(unscoped));
+        Q_EMIT workspace.desktopsChanged();
+        QVERIFY(lookup().isEmpty());
+        place(&a, 250, true);
+        QCOMPARE(lookup().value("outputName").toString(), "A");
+        workspace.setProperty("screens", both);
+        Q_EMIT workspace.desktopsChanged();
+        QCOMPARE(lookup().value("outputName").toString(), "B");
+        place(&a, 300, true, false);
+        QCOMPARE(immediateRequests.last().value("position").toMap().value("x").toInt(), 250);
+        QCOMPARE(lookup().value("outputName").toString(), "B");
+        place(&a, 350, true);
+        QCOMPARE(lookup().value("outputName").toString(), "A");
+        a.setProperty("geometry", QRect(0,0,1024,768));
+        Q_EMIT workspace.desktopsChanged();
+        QVERIFY(lookup().value("screenChanged").toBool());
+        place(&a, 200, false);
+        QCOMPARE(lookup().value("position").toMap().value("x").toInt(), 350);
+        place(&a, 150, true);
+        QCOMPARE(lookup().value("position").toMap().value("x").toInt(), 150);
+        QVERIFY(!lookup().value("screenChanged").toBool());
     }
     void legacyScopeUsesStableTopologySnapshot() {
         ScopeWorkspace workspace;
@@ -2238,7 +2313,7 @@ private slots:
         const auto release = qScopeGuard([tracker] { tracker->release(); });
         const auto scope = tracker->current();
         const auto legacy = Material::windowConfigurationScope(&workspace, true);
-        QCOMPARE(scope, Material::windowConfigurationScope(&workspace));
+        QCOMPARE(tracker->legacyFor(scope, false), Material::windowConfigurationScope(&workspace));
         output.setProperty("serialNumber", "Replacement");
         QVERIFY(Material::windowConfigurationScope(&workspace, true) != legacy);
         QCOMPARE(tracker->legacyFor(scope), legacy);
@@ -2248,50 +2323,70 @@ private slots:
         QCOMPARE(tracker->current(), scope);
         QCOMPARE(tracker->legacyFor(scope), Material::windowConfigurationScope(&workspace, true));
     }
+    void migratesLegacyConfigurationState_data() {
+        QTest::addColumn<bool>("physical");
+        QTest::addColumn<int>("destinationX");
+        QTest::newRow("release") << true << 0;
+        QTest::newRow("connector") << false << 0;
+        QTest::newRow("release-reconnected") << true << 1920;
+        QTest::newRow("connector-reconnected") << false << 1920;
+    }
     void migratesLegacyConfigurationState() {
+        QFETCH(bool, physical);
+        QFETCH(int, destinationX);
         ScopeWorkspace workspace;
-        QObject output;
-        output.setProperty("name", "A");
-        output.setProperty("geometry", QRect(0, 0, 1280, 800));
-        output.setProperty("manufacturer", "Original");
-        output.setProperty("model", "Model");
-        output.setProperty("serialNumber", "Serial");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&output}));
-        const auto scope = Material::windowConfigurationScope(&workspace);
-        const auto legacy = Material::windowConfigurationScope(&workspace, true);
-        QVERIFY(!scope.isEmpty());
-        QVERIFY(!legacy.isEmpty());
+        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
+        QObject a, b;
+        a.setProperty("name", "A");
+        a.setProperty("geometry", QRect(destinationX, 0, 1920, 1080));
+        b.setProperty("name", "B");
+        b.setProperty("geometry", QRect(0, 0, 1920, 1080));
+        QList<QObject *> screens{&a};
+        if (destinationX) screens.prepend(&b);
+        workspace.setProperty("screens", QVariant::fromValue(screens));
+        workspace.setProperty("screenOrder", QVariant::fromValue(screens));
+        auto *tracker = Material::WindowStateScope::self();
+        tracker->retain();
+        const auto release = qScopeGuard([tracker] { tracker->release(); });
+        const auto scope = tracker->current();
+        const auto legacy = tracker->legacyFor(scope, physical);
         QVERIFY(scope != legacy);
+        QVERIFY(tracker->legacyFor(scope, !physical) != legacy);
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.Migration." + QUuid::createUuid().toString());
+        window.setProperty("output", QVariant::fromValue(&a));
         const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), legacy));
-        const auto original = Material::readWindowState(key, legacy);
-        QVERIFY(!original.isEmpty());
-        QVERIFY(Material::readWindowState(key, scope).isEmpty());
-        QCOMPARE(Material::readWindowState(key, scope, legacy), original);
-        QCOMPARE(Material::readWindowState(key, scope), original);
-        QVERIFY(Material::readWindowState(key, legacy).isEmpty());
-        {
-            const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
-            KConfig disk(config->name(), KConfig::SimpleConfig);
-            const auto groups = KConfigGroup(&disk, key).group("Configurations");
-            QVERIFY(groups.group(scope).hasKey("State"));
-            QVERIFY(!groups.group(legacy).hasKey("State"));
-        }
-        // A pre-existing current entry must take precedence without triggering migration.
-        QVERIFY(Material::writeWindowState(key, original, legacy));
-        window.setProperty("frameGeometry", QRectF(200, 100, 800, 500));
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), scope));
-        const auto updated = Material::readWindowState(key, scope);
-        QVERIFY(updated != original);
-        QCOMPARE(Material::readWindowState(key, scope, legacy), updated);
-        QCOMPARE(Material::readWindowState(key, legacy), original);
-        output.setProperty("serialNumber", "Replacement");
-        QCOMPARE(Material::windowConfigurationScope(&workspace), scope);
-        QVERIFY(Material::windowConfigurationScope(&workspace, true) != legacy);
-        QCOMPARE(Material::readWindowState(key, scope, Material::windowConfigurationScope(&workspace, true)), updated);
-        QVERIFY(Material::readWindowState(key + "-missing", scope, legacy).isEmpty());
+        const auto config = KSharedConfig::openStateConfig(QStringLiteral("material-window-staterc"));
+        auto groups = KConfigGroup(config, key).group("Configurations");
+        auto old = Material::captureWindowState(&window);
+        old.insert("version", 3);
+        old.remove("screenSize");
+        // A manual move while B was disconnected used A's temporary origin.
+        const int sourceX = destinationX ? 0 : 1280;
+        const QVariantMap source{{"x", sourceX}, {"y", 0}};
+        old.insert("position", QVariantMap{{"x", sourceX + 40}, {"y", 60}});
+        old.insert("outputPosition", source);
+        const auto json = QJsonDocument::fromVariant(old).toJson(QJsonDocument::Compact);
+        groups.group(legacy).writeEntry("State", json);
+        QVERIFY(MaterialTest::syncConfig(config));
+        const QString role = destinationX ? "right-1" : "primary";
+        QVERIFY(Material::readWindowState(key, role).isEmpty());
+        const auto migrated = Material::readCurrentWindowState(key, scope);
+        QCOMPARE(migrated.value("position").toMap(), (QVariantMap{{"x", 40}, {"y", 60}}));
+        QCOMPARE(migrated.value("outputName").toString(), "A");
+        QCOMPARE(migrated.value("screenSize").toMap().value("width").toInt(), 1920);
+        KConfig disk(config->name(), KConfig::SimpleConfig);
+        const auto app = KConfigGroup(&disk, key);
+        QCOMPARE(app.readEntry("PreferredOutput", QString()), role);
+        QCOMPARE(app.readEntry("Version", 0), 4);
+        const auto stored = app.group("Outputs").group(role).readEntry("State", QByteArray());
+        QVERIFY(!stored.isEmpty() && !stored.contains("outputName") && !stored.contains("outputPosition"));
+        QVERIFY(!app.group("Configurations").group(legacy).hasKey("State"));
+        groups.group(legacy).writeEntry("State", json);
+        window.setProperty("frameGeometry", QRectF(destinationX + 200, 100, 800, 500));
+        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), role));
+        QCOMPARE(Material::readCurrentWindowState(key, scope).value("position").toMap().value("x").toInt(), 200);
+        QVERIFY(groups.group(legacy).hasKey("State"));
     }
     void reloadsStateWhenOpeningConfigurationChanges_data() {
         QTest::addColumn<int>("phase");
@@ -2320,9 +2415,10 @@ private slots:
         originalDesktop.setProperty("id", "original");
         savedDesktop.setProperty("id", "saved");
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
+        workspace.setProperty("screenOrder", workspace.property("screens"));
         workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&originalDesktop, &savedDesktop}));
         workspace.setProperty("currentDesktop", QVariant::fromValue(&originalDesktop));
-        const auto before = currentScope();
+        const QString before = "right-1";
         KWin::WaylandWindow window;
         setup(window, "org.example.StateTest.ChangeWhileOpening." + QUuid::createUuid().toString());
         const auto original = QVariant::fromValue(QList<QObject *>{&originalDesktop});
@@ -2342,11 +2438,11 @@ private slots:
         const auto restoreCount = immediateRequests.size();
         workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
         workspace.finish();
-        const auto after = currentScope();
+        const auto after = primaryRole();
         QVERIFY(before != after);
         if (hasState) {
             state.insert("position", QVariantMap{{"x", 330}, {"y", 190}});
-            QVERIFY(Material::writeWindowState(key, state, after));
+            QVERIFY(Material::writeWindowState(key, state, after, true, false));
         }
         immediateAvailable = true;
         if (phase != 2) window.map();
@@ -2362,320 +2458,6 @@ private slots:
         // Merely looking up a different scope must not modify either state.
         QCOMPARE(Material::readWindowState(key, before).value("position").toMap().value("x").toInt(), 110);
         QCOMPARE(Material::readWindowState(key, after).isEmpty(), !hasState);
-        bus.unregisterObject("/KWin");
-    }
-    void siblingWindowsSaveAfterConfigurationChange_data() {
-        QTest::addColumn<bool>("screenChange");
-        QTest::addColumn<bool>("savedInNewScope");
-        QTest::addColumn<bool>("available");
-        for (bool screen : {false, true}) {
-            for (bool saved : {false, true}) {
-                for (bool available : {false, true}) {
-                    const auto name = QStringLiteral("%1-%2-%3").arg(screen ? "screens" : "desktops",
-                        saved ? "existing" : "empty", available ? "script" : "no-script");
-                    QTest::newRow(qPrintable(name)) << screen << saved << available;
-                }
-            }
-        }
-    }
-    void siblingWindowsSaveAfterConfigurationChange() {
-        QFETCH(bool, screenChange);
-        QFETCH(bool, savedInNewScope);
-        QFETCH(bool, available);
-        ScopeWorkspace workspace;
-        QObject interface(&workspace), a, b, desktop, otherDesktop;
-        auto bus = QDBusConnection::sessionBus();
-        QVERIFY(bus.registerObject("/KWin", &interface));
-        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
-        QScopedValueRollback restoreAvailability(immediateAvailable, available);
-        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0, 0, 1280, 800));
-        b.setProperty("name", "B"); b.setProperty("geometry", QRect(1280, 0, 1280, 800));
-        desktop.setProperty("id", "desktop");
-        otherDesktop.setProperty("id", "other");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
-        KWin::WaylandWindow first, last;
-        const QString app = "org.example.StateTest.SiblingScope." + QUuid::createUuid().toString();
-        setup(first, app);
-        setup(last, app);
-        const auto key = Material::windowStateKey(&first);
-        const auto before = currentScope();
-        MaterialTest::Bridge firstBridge, lastBridge;
-        StateDecoration firstDecoration(&first, &firstBridge), lastDecoration(&last, &lastBridge);
-        Material::configureWindowState(&firstDecoration, true, true, true);
-        Material::configureWindowState(&lastDecoration, true, true, true);
-        first.map();
-        last.map();
-        if (screenChange) workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        else workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop, &otherDesktop}));
-        const auto after = Material::windowConfigurationScope(&workspace);
-        QVERIFY(before != after);
-        if (savedInNewScope) QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&first), after));
-        const auto protectedState = Material::readWindowState(key, after);
-        if (screenChange) {
-            workspace.removeOutput(&b);
-            workspace.finish();
-        } else {
-            Q_EMIT workspace.desktopsChanged();
-        }
-        QCOMPARE(currentScope(), after);
-        first.setProperty("frameGeometry", QRectF(300, 200, 800, 500));
-        last.setProperty("frameGeometry", QRectF(500, 400, 800, 500));
-        first.close();
-        first.setProperty("deleted", true);
-        if (!savedInNewScope) QCOMPARE(Material::readWindowState(key, after).value("position").toMap().value("x").toInt(), 300);
-        last.close();
-        const auto saved = Material::readWindowState(key, after);
-        if (savedInNewScope) QCOMPARE(saved, protectedState);
-        else QCOMPARE(saved.value("position").toMap().value("x").toInt(), 500);
-        bus.unregisterObject("/KWin");
-    }
-    void manualPlacementAfterOutputRemoval_data() {
-        QTest::addColumn<QString>("action");
-        QTest::addColumn<bool>("anotherChange");
-        QTest::addColumn<bool>("failedInitialRestore");
-        for (const auto &action : {"untouched", "application", "no-step", "move", "resize", "both", "before-removal"}) {
-            for (bool anotherChange : {false, true}) {
-                for (bool failed : {false, true}) {
-                    const QByteArray name = QByteArray(action) + (anotherChange ? "-then-topology" : "-then-close")
-                        + (failed ? "-failed-initial-restore" : "-new");
-                    QTest::newRow(name.constData()) << QString::fromLatin1(action) << anotherChange << failed;
-                }
-            }
-        }
-    }
-    void manualPlacementAfterOutputRemoval() {
-        QFETCH(QString, action);
-        QFETCH(bool, anotherChange);
-        QFETCH(bool, failedInitialRestore);
-        ScopeWorkspace workspace;
-        QObject interface(&workspace), a, b, desktop;
-        auto bus = QDBusConnection::sessionBus();
-        QVERIFY(bus.registerObject("/KWin", &interface));
-        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
-        QScopedValueRollback available(immediateAvailable, !failedInitialRestore);
-        a.setProperty("name", "A"); a.setProperty("geometry", QRect(1920, 0, 1920, 1080));
-        b.setProperty("name", "B"); b.setProperty("geometry", QRect(0, 0, 1920, 1080));
-        desktop.setProperty("id", "desktop");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
-        workspace.setProperty("desktopGridWidth", 1);
-        workspace.setProperty("desktopGridHeight", 1);
-        KWin::WaylandWindow window;
-        const QString app = "org.example.StateTest.ManualAfterRemoval." + QUuid::createUuid().toString();
-        setup(window, app);
-        window.setProperty("output", QVariant::fromValue(&b));
-        window.setProperty("frameGeometry", QRectF(110, 90, 640, 480));
-        const auto key = Material::windowStateKey(&window);
-        const auto ab = currentScope();
-        if (failedInitialRestore) QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), ab));
-        MaterialTest::Bridge bridge;
-        StateDecoration decoration(&window, &bridge);
-        Material::configureWindowState(&decoration, true, true, true);
-        window.map();
-        if (action == "before-removal") {
-            window.startInteraction();
-            window.setProperty("frameGeometry", QRectF(150, 90, 640, 480));
-            window.stepInteraction();
-            window.finishInteraction();
-        }
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        workspace.removeOutput(&b);
-        const auto onB = Material::readWindowState(key, ab);
-        QCOMPARE(onB.value("outputName").toString(), "B");
-        a.setProperty("geometry", QRect(0, 0, 1920, 1080));
-        window.setProperty("output", QVariant::fromValue(&a));
-        window.setProperty("frameGeometry", QRectF(110, 90, 640, 480));
-        workspace.finish();
-        const auto onlyA = currentScope();
-        QVERIFY(ab != onlyA);
-        const bool manual = action == "move" || action == "resize" || action == "both";
-        if (manual || action == "no-step") window.startInteraction();
-        if (manual || action == "application") {
-            const bool move = action != "resize";
-            const bool resize = action != "move";
-            window.setProperty("frameGeometry", QRectF(move ? 315 : 110, move ? 210 : 90,
-                resize ? 900 : 640, resize ? 650 : 480));
-            Q_EMIT window.frameGeometryChanged();
-        }
-        if (manual) window.stepInteraction();
-        if (manual || action == "no-step") window.finishInteraction();
-        QCOMPARE(Material::readWindowState(key, ab), onB); // No writes while interacting.
-        if (anotherChange) {
-            Q_EMIT workspace.desktopLayoutChanged();
-            workspace.setProperty("desktopGridWidth", 2);
-            QCoreApplication::processEvents();
-        }
-        window.close();
-        window.setProperty("deleted", true);
-        const auto saved = Material::readWindowState(key, ab);
-        if (manual) {
-            QCOMPARE(saved.value("outputName").toString(), "A");
-            QCOMPARE(saved.value("position").toMap().value("x").toInt(), action == "resize" ? 110 : 315);
-            QCOMPARE(saved.value("outputPosition").toMap().value("x").toInt(), 0);
-            QVERIFY(!saved.contains("normalSize"));
-            QVERIFY(!saved.contains("size"));
-        } else QCOMPARE(saved, onB);
-        // Reconnect with the original layout and check which output is restored.
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        a.setProperty("geometry", QRect(1920, 0, 1920, 1080));
-        workspace.setProperty("desktopGridWidth", 1);
-        workspace.addOutput(&b);
-        workspace.finish();
-        QCOMPARE(currentScope(), ab);
-        KWin::WaylandWindow reopened;
-        setup(reopened, app);
-        MaterialTest::Bridge reopenedBridge;
-        StateDecoration reopenedDecoration(&reopened, &reopenedBridge);
-        const auto restores = immediateRequests.size();
-        immediateAvailable = true;
-        Material::configureWindowState(&reopenedDecoration, true, true, true);
-        reopened.map();
-        QCOMPARE(immediateRequests.size(), restores + 1);
-        QCOMPARE(immediateRequests.last().value("outputName").toString(), manual ? "A" : "B");
-        bus.unregisterObject("/KWin");
-    }
-    void saveAuthorizationIsScoped_data() {
-        QTest::addColumn<bool>("restored");
-        QTest::addColumn<bool>("manualInNewScope");
-        QTest::addColumn<bool>("snapshot");
-        QTest::addColumn<bool>("screenChange");
-        for (bool restored : {false, true}) {
-            for (bool manual : {false, true}) {
-                for (bool snapshot : {false, true}) {
-                    for (bool screen : {false, true}) {
-                        const auto name = QStringLiteral("%1-%2-%3-%4").arg(restored ? "restored" : "user-moved",
-                            manual ? "new-user-move" : "automatic", snapshot ? "snapshot" : "close", screen ? "screens" : "desktops");
-                        QTest::newRow(qPrintable(name)) << restored << manual << snapshot << screen;
-                    }
-                }
-            }
-        }
-    }
-    void saveAuthorizationIsScoped() {
-        QFETCH(bool, restored);
-        QFETCH(bool, manualInNewScope);
-        QFETCH(bool, snapshot);
-        QFETCH(bool, screenChange);
-        ScopeWorkspace workspace;
-        QObject interface(&workspace), a, b, desktop, otherDesktop;
-        auto bus = QDBusConnection::sessionBus();
-        QVERIFY(bus.registerObject("/KWin", &interface));
-        QScopedValueRollback wrapper(testWorkspace, static_cast<QObject *>(&workspace));
-        QScopedValueRollback available(immediateAvailable, restored);
-        QScopedValueRollback succeeds(immediateSucceeds, true);
-        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0, 0, 1280, 800));
-        b.setProperty("name", "B"); b.setProperty("geometry", QRect(1280, 0, 1280, 800));
-        desktop.setProperty("id", "desktop");
-        otherDesktop.setProperty("id", "other");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
-        const auto before = currentScope();
-        KWin::WaylandWindow window;
-        setup(window, "org.example.StateTest.ScopePermission." + QUuid::createUuid().toString());
-        window.setProperty("output", QVariant::fromValue(&a));
-        window.setProperty("frameGeometry", QRectF(100, 80, 640, 480));
-        const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::writeWindowState(key, Material::captureWindowState(&window), before));
-        // A separate, pre-existing state belongs to the future configuration.
-        if (screenChange) workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        else workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop, &otherDesktop}));
-        const auto after = Material::windowConfigurationScope(&workspace);
-        QVERIFY(before != after);
-        auto protectedState = Material::captureWindowState(&window);
-        protectedState.insert("position", QVariantMap{{"x", screenChange ? 1500 : 500}, {"y", 180}});
-        protectedState.insert("outputName", screenChange ? "B" : "A");
-        protectedState.insert("outputPosition", QVariantMap{{"x", screenChange ? 1280 : 0}, {"y", 0}});
-        protectedState.insert("desktopIds", QStringList{screenChange ? "desktop" : "other"});
-        QVERIFY(Material::writeWindowState(key, protectedState, after));
-        protectedState = Material::readWindowState(key, after);
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
-        MaterialTest::Bridge bridge;
-        StateDecoration decoration(&window, &bridge);
-        Material::configureWindowState(&decoration, true);
-        window.map();
-        if (!restored) {
-            window.startInteraction();
-            window.setProperty("frameGeometry", QRectF(300, 200, 640, 480));
-            window.stepInteraction();
-            window.finishInteraction();
-        }
-        if (screenChange) {
-            workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-            workspace.addOutput(&b);
-            workspace.finish();
-        } else {
-            workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop, &otherDesktop}));
-            Q_EMIT workspace.desktopLayoutChanged();
-            Q_EMIT workspace.desktopsChanged();
-        }
-        QCOMPARE(currentScope(), after);
-        // The original scope remains writable after its restore/user action.
-        QCOMPARE(Material::readWindowState(key, before).value("position").toMap().value("x").toInt(), restored ? 100 : 300);
-        window.setProperty("frameGeometry", QRectF(400, 250, 640, 480));
-        if (manualInNewScope) {
-            window.startInteraction();
-            window.setProperty("frameGeometry", QRectF(500, 350, 640, 480));
-            window.stepInteraction();
-            window.finishInteraction();
-        }
-        if (snapshot) Material::snapshotWindowStates(after, {});
-        else window.close();
-        const auto saved = Material::readWindowState(key, after);
-        if (manualInNewScope) QCOMPARE(saved.value("position").toMap().value("x").toInt(), 500);
-        else QCOMPARE(saved, protectedState);
-        window.setProperty("deleted", true);
-        bus.unregisterObject("/KWin");
-    }
-    void snapshotsBeforeOutputEvacuation() {
-        ScopeWorkspace workspace;
-        QObject interface(&workspace), a, b, desktop;
-        auto bus = QDBusConnection::sessionBus();
-        QVERIFY(bus.registerObject("/KWin", &interface));
-        a.setProperty("name", "A"); a.setProperty("geometry", QRect(0, 0, 1280, 800));
-        b.setProperty("name", "B"); b.setProperty("geometry", QRect(1280, 0, 1280, 800));
-        desktop.setProperty("id", "desktop-1");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        workspace.setProperty("desktops", QVariant::fromValue(QList<QObject *>{&desktop}));
-        testWorkspace = &workspace;
-        KWin::WaylandWindow window;
-        const QString app = "org.example.StateTest.Unplug." + QUuid::createUuid().toString();
-        setup(window, app);
-        window.setProperty("output", QVariant::fromValue(&b));
-        window.setProperty("frameGeometry", QRectF(1390, 90, 640, 480));
-        MaterialTest::Bridge bridge;
-        StateDecoration decoration(&window, &bridge);
-        Material::configureWindowState(&decoration, true, true, true);
-        window.map();
-        const auto ab = Material::windowConfigurationScope(&workspace);
-        const auto key = Material::windowStateKey(&window);
-        QVERIFY(Material::readWindowState(key, ab).isEmpty());
-        // KWin changes its output list, announces removal, then moves windows.
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a}));
-        workspace.removeOutput(&b);
-        window.setProperty("output", QVariant::fromValue(&a));
-        window.setProperty("frameGeometry", QRectF(110, 90, 640, 480));
-        workspace.finish();
-        const auto onlyA = Material::windowConfigurationScope(&workspace);
-        window.close();
-        window.setProperty("deleted", true);
-        QCOMPARE(Material::readWindowState(key, ab).value("outputName").toString(), "B");
-        QCOMPARE(Material::readWindowState(key, ab).value("position").toMap().value("x").toInt(), 1390);
-        QCOMPARE(Material::readWindowState(key, onlyA).value("outputName").toString(), "A");
-        workspace.setProperty("screens", QVariant::fromValue(QList<QObject *>{&a, &b}));
-        workspace.addOutput(&b);
-        workspace.finish();
-        KWin::WaylandWindow reopened;
-        setup(reopened, app);
-        MaterialTest::Bridge reopenedBridge;
-        StateDecoration reopenedDecoration(&reopened, &reopenedBridge);
-        immediateAvailable = true;
-        Material::configureWindowState(&reopenedDecoration, true, true, true);
-        reopened.map();
-        QCOMPARE(immediateRequests.last().value("outputName").toString(), "B");
-        QCOMPARE(immediateRequests.last().value("position").toMap().value("x").toInt(), 1390);
-        testWorkspace = nullptr;
         bus.unregisterObject("/KWin");
     }
 };

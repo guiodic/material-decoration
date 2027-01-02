@@ -681,16 +681,16 @@ msgid "Window Management"
 msgstr "Usimamizi wa Madirisha"
 
 #: src/kcm/config.ui
-msgid "Remember the screen where the window was last closed"
-msgstr "Kumbuka skrini ambayo dirisha lilifungwa juu yake mara ya mwisho"
+msgid "Remember the monitor for each window"
+msgstr "Kumbuka skrini ya kila dirisha"
 
 #: src/kcm/config.ui
 msgid ""
-"Restore the saved screen.\n"
-"When disabled, use the screen chosen by KWin when the window opens."
+"Restore windows to the monitor you chose, even after a temporary disconnection.\n"
+"When disabled, KWin chooses the monitor."
 msgstr ""
-"Hurejesha skrini iliyohifadhiwa.\n"
-"Ikizimwa, hutumia skrini iliyochaguliwa na KWin dirisha linapofunguliwa."
+"Rejesha madirisha kwenye skrini uliyochagua hata baada ya kuitenganisha kwa muda.\n"
+"Chaguo hili likizimwa, KWin itachagua skrini."
 
 #: src/kcm/config.ui
 msgid "Remember the virtual desktop where the window was last closed"

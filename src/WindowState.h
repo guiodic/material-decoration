@@ -13,8 +13,9 @@ namespace Material
 QVariantMap windowRectangle(const QVariant &value);
 QString windowStateKey(const QObject *window);
 QVariantMap captureWindowState(const QObject *window);
-QVariantMap readWindowState(const QString &key, const QString &scope, const QString &legacyScope = {});
-bool writeWindowState(const QString &key, const QVariantMap &state, const QString &scope, bool sync = true);
+QVariantMap readWindowState(const QString &key, const QString &role);
+QVariantMap readCurrentWindowState(const QString &key, const QString &scope, const QString &chosenOutput = {});
+bool writeWindowState(const QString &key, const QVariantMap &state, const QString &role, bool sync = true, bool select = true);
 bool snapshotWindowStates(const QString &scope, const QVariantMap &outputOrigins);
 void configureWindowState(KDecoration3::Decoration *decoration, bool enabled,
                           bool rememberScreen = true, bool rememberDesktop = false, bool resizeOtherTiledWindows = false,

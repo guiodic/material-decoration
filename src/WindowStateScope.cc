@@ -4,18 +4,21 @@
 #include "TilingController.h"
 
 #include <QCoreApplication>
+#include <QRectF>
+#include <tuple>
 #include <QCryptographicHash>
 #include <QDBusConnection>
 #include <QJsonDocument>
 #include <QMetaMethod>
 #include <QTimer>
 #include <algorithm>
+#include <cmath>
 
 namespace Material
 {
 namespace
 {
-QVariantMap configuration(const QObject *workspace, bool legacy = false)
+QVariantMap configuration(const QObject *workspace)
 {
     if (!workspace) return {};
     QVariantList screens;
@@ -23,10 +26,8 @@ QVariantMap configuration(const QObject *workspace, bool legacy = false)
         if (auto *screen = value.value<QObject *>()) {
             auto row = windowRectangle(screen->property("geometry"));
             row.insert("name", screen->property("name").toString());
-            if (legacy) {
-                for (const char *name : {"manufacturer", "model", "serialNumber"})
-                    row.insert(QLatin1String(name), screen->property(name).toString());
-            }
+            for (const char *name : {"manufacturer", "model", "serialNumber"})
+                row.insert(QLatin1String(name), screen->property(name).toString());
             const auto scale = screen->property("devicePixelRatio");
             row.insert("scale", scale.isValid() ? scale.toDouble() : 1.0);
             screens.append(row);
@@ -42,6 +43,27 @@ QVariantMap configuration(const QObject *workspace, bool legacy = false)
     }
     return {{"screens", screens}, {"desktops", desktops},
             {"columns", workspace->property("desktopGridWidth").toInt()}, {"rows", workspace->property("desktopGridHeight").toInt()}};
+}
+
+QVariantMap connectorContext(QVariantMap context)
+{
+    if (context.isEmpty()) return {};
+    auto screens = context.value("screens").toList();
+    for (auto &value : screens) {
+        auto row = value.toMap();
+        for (const char *field : {"manufacturer", "model", "serialNumber"}) row.remove(QLatin1String(field));
+        value = row;
+    }
+    context.insert("screens", screens);
+    return context;
+}
+
+QString primaryName(const QObject *workspace)
+{
+    const auto screens = workspace->property("screens").toList();
+    const auto order = workspace->property("screenOrder").toList();
+    auto *primary = (screens.size() == 1 ? screens.first() : order.value(0)).value<QObject *>();
+    return primary ? primary->property("name").toString() : QString();
 }
 
 QString signature(const QVariantMap &value)
@@ -66,7 +88,9 @@ void connectNamed(QObject *sender, const char *name, QObject *receiver, const ch
 
 QString windowConfigurationScope(const QObject *workspace, bool legacy)
 {
-    return signature(configuration(workspace, legacy));
+    if (!workspace) return {};
+    const auto context = configuration(workspace);
+    return signature(legacy ? context : connectorContext(context));
 }
 
 WindowStateScope::WindowStateScope(QObject *parent) : QObject(parent) {}
@@ -93,7 +117,9 @@ void WindowStateScope::release()
     m_workspace = nullptr;
     m_scope.clear();
     m_legacyScope.clear();
+    m_connectorScope.clear();
     m_legacyContext.clear();
+    m_roles.clear();
     m_origins.clear();
     m_changing = false;
 }
@@ -104,9 +130,13 @@ QString WindowStateScope::current()
     return m_scope;
 }
 
-QString WindowStateScope::legacyFor(const QString &scope)
+QString WindowStateScope::legacyFor(const QString &scope, bool physical)
 {
     if (scope.isEmpty() || scope != m_scope) return {};
+    if (!physical) {
+        if (m_connectorScope.isEmpty()) m_connectorScope = signature(connectorContext(m_legacyContext));
+        return m_connectorScope;
+    }
     if (m_legacyScope.isEmpty()) m_legacyScope = signature(m_legacyContext);
     return m_legacyScope;
 }
@@ -124,6 +154,7 @@ void WindowStateScope::attach()
     connectNamed(m_workspace, "outputAdded", this, "changing()");
     connectNamed(m_workspace, "outputRemoved", this, "changing()");
     connectNamed(m_workspace, "outputsChanged", this, "changed()");
+    connectNamed(m_wrapper, "screenOrderChanged", this, "orderChanged()");
     connectNamed(m_wrapper, "desktopLayoutChanged", this, "changing()");
     connectNamed(m_wrapper, "desktopsChanged", this, "changed()");
     changed();
@@ -142,6 +173,11 @@ void WindowStateScope::watchOutputs()
     }
 }
 
+void WindowStateScope::orderChanged()
+{
+    if (m_wrapper && primaryName(m_wrapper) != nameFor("primary")) changing();
+}
+
 void WindowStateScope::changing()
 {
     if (m_changing || m_scope.isEmpty()) return;
@@ -154,26 +190,46 @@ void WindowStateScope::changing()
 void WindowStateScope::changed()
 {
     if (!m_wrapper) return;
-    // Capture both identities before KWin can change the topology again.
-    m_legacyContext = configuration(m_wrapper, true);
-    auto context = m_legacyContext;
-    auto screens = context.value("screens").toList();
-    for (auto &value : screens) {
-        auto row = value.toMap();
-        row.remove("manufacturer");
-        row.remove("model");
-        row.remove("serialNumber");
-        value = row;
-    }
-    if (!context.isEmpty()) context.insert("screens", screens);
+    m_legacyContext = configuration(m_wrapper);
     const auto previousScope = m_scope;
-    m_scope = signature(context);
     m_legacyScope.clear();
+    m_connectorScope.clear();
+    m_roles.clear();
     m_origins.clear();
-    for (const auto &value : context.value("screens").toList()) {
+    const auto primary = primaryName(m_wrapper);
+    QMap<QString, QRectF> rectangles;
+    for (const auto &value : m_legacyContext.value("screens").toList()) {
         const auto row = value.toMap();
-        m_origins.insert(row.value("name").toString(), QVariantMap{{"x", row.value("x")}, {"y", row.value("y")}});
+        const auto name = row.value("name").toString();
+        QRectF rect(row.value("x").toDouble(), row.value("y").toDouble(),
+                    row.value("width").toDouble(), row.value("height").toDouble());
+        if (name.isEmpty() || !rect.isValid()) continue;
+        rectangles.insert(name, rect);
+        m_origins.insert(name, QVariantMap{{"x", rect.x()}, {"y", rect.y()},
+                                         {"width", rect.width()}, {"height", rect.height()}});
     }
+    if (rectangles.contains(primary)) {
+        m_roles.insert(primary, "primary");
+        const auto center = rectangles.take(primary).center();
+        // Sort by distance, then by the center coordinates for symmetric layouts.
+        QMap<QString, QMap<std::tuple<double, double, double>, QStringList>> sides;
+        for (auto it = rectangles.cbegin(); it != rectangles.cend(); ++it) {
+            const auto delta = it.value().center() - center;
+            const double x = delta.x(), y = delta.y();
+            if (x == 0 && y == 0) continue;
+            const QString side = std::abs(x) >= std::abs(y) ? (x < 0 ? "left" : "right") : (y < 0 ? "top" : "bottom");
+            sides[side][{x*x + y*y, x, y}].append(it.key());
+        }
+        for (auto side = sides.cbegin(); side != sides.cend(); ++side) {
+            int rank = 1;
+            for (const auto &names : side.value()) {
+                if (names.size() == 1) m_roles.insert(names.first(), side.key() + "-" + QString::number(rank));
+                rank += names.size();
+            }
+        }
+    }
+    // Only a runtime invalidation token. No topology hash is persisted in v4.
+    m_scope = m_roles.isEmpty() ? QString() : signature({{"screens", m_origins}, {"primary", primary}});
     m_changing = false;
     watchOutputs();
     if (m_scope != previousScope) Q_EMIT scopeChanged(m_scope);

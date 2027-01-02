@@ -680,16 +680,16 @@ msgid "Window Management"
 msgstr "Pencere Yönetimi"
 
 #: src/kcm/config.ui
-msgid "Remember the screen where the window was last closed"
-msgstr "Pencerenin en son kapatıldığı ekranı anımsa"
+msgid "Remember the monitor for each window"
+msgstr "Her pencerenin ekranını anımsa"
 
 #: src/kcm/config.ui
 msgid ""
-"Restore the saved screen.\n"
-"When disabled, use the screen chosen by KWin when the window opens."
+"Restore windows to the monitor you chose, even after a temporary disconnection.\n"
+"When disabled, KWin chooses the monitor."
 msgstr ""
-"Kaydedilen ekranı geri yükler.\n"
-"Devre dışıysa pencere açılırken KWin tarafından seçilen ekranı kullanır."
+"Geçici bir bağlantı kesintisinden sonra bile pencereleri seçtiğiniz ekranda geri yükle.\n"
+"Devre dışıyken ekranı KWin seçer."
 
 #: src/kcm/config.ui
 msgid "Remember the virtual desktop where the window was last closed"

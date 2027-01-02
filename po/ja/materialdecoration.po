@@ -682,17 +682,16 @@ msgid "Window Management"
 msgstr "ウィンドウ管理"
 
 #: src/kcm/config.ui
-msgid "Remember the screen where the window was last closed"
-msgstr "ウィンドウを最後に閉じた画面を記憶"
+msgid "Remember the monitor for each window"
+msgstr "ウィンドウごとにモニターを記憶する"
 
 #: src/kcm/config.ui
 msgid ""
-"Restore the saved screen.\n"
-"When disabled, use the screen chosen by KWin when the window opens."
+"Restore windows to the monitor you chose, even after a temporary disconnection.\n"
+"When disabled, KWin chooses the monitor."
 msgstr ""
-"保存された画面を復元します。\n"
-"無効にすると、ウィンドウを開くときに KWin が選択した画面を\n"
-"使用します。"
+"一時的に接続を解除した後も、選択したモニターにウィンドウを復元します。\n"
+"無効にすると、KWin がモニターを選択します。"
 
 #: src/kcm/config.ui
 msgid "Remember the virtual desktop where the window was last closed"

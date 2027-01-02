@@ -92,7 +92,11 @@ excluded; they are already managed by kwin/xwayland. It works with apps that
 use Kwin-managed decorations. For other apps (i.e. GNOME apps using GTK’s CSD),
 you can enable a Kwin rule to add the ‘shadow-only’ decoration that will enable
 position restoration too.  Windows of the same application without distinct
-Wayland tags share the state of the last closed window.
+Wayland tags share their last saved placement for each monitor role.
+Material remembers the primary monitor and numbers other monitors by direction
+and distance from it. Disconnecting a monitor temporarily preserves that preference.
+Disable **Remember the monitor for each window** to let KWin select the screen
+while still restoring its saved placement.
 
 **After updating the Decoration, it is strongly recommended that you log out and
 log back in.**

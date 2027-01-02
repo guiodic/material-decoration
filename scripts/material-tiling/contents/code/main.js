@@ -297,7 +297,7 @@ var materialTiling;
     function restoreState(target, state, placement) {
         if (!target.normalWindow || target.transient || target.deleted) throw new Error("Target window cannot be restored");
         const position = state && state.position;
-        if (!state || state.version !== 3 || !position ||
+        if (!state || ![3, 4].includes(state.version) || !position ||
             ![position.x, position.y].every(function (n) { return typeof n === "number" && Number.isFinite(n); })) throw new Error("Invalid saved position");
         if (!state.desktopIds) throw new Error("Invalid saved state");
         const inherited = state.inheritedTileSize;
@@ -348,9 +348,16 @@ var materialTiling;
             return !restoreTile;
         }
 
+        // A different logical size invalidates floating offsets, not native tile proportions.
+        if (state.screenChanged && !state.tile) {
+            if (target.output !== output) workspace.sendClientToScreen(target, output);
+            return true;
+        }
+
         const area = workspace.clientArea(KWin.PlacementArea, output, target.desktops[0] || workspace.currentDesktop);
         const current = normalSize ? {width: normalSize.width, height: normalSize.height} : original;
-        const before = reopenFloating ? target.output.geometry : state.outputPosition;
+        const source = state.version === 4 ? {x: 0, y: 0} : state.outputPosition;
+        const before = reopenFloating ? target.output.geometry : source;
         let x = position.x, y = position.y;
         if (reopenFloating) {
             // Retain KWin's placement center instead of the old tile's corner.
@@ -377,7 +384,7 @@ var materialTiling;
     }
 
     materialPrepareWindowState = function (target, state) {
-        if (!target.normalWindow || target.transient || target.deleted || state.version !== 3 || !state.desktopIds) return false;
+        if (!target.normalWindow || target.transient || target.deleted || ![3, 4].includes(state.version) || !state.desktopIds) return false;
         if (state.rememberDesktop !== true) return true;
         const output = restorationOutput(target, state);
         const current = output && typeof workspace.currentDesktopForScreen === "function" ? workspace.currentDesktopForScreen(output) : workspace.currentDesktop;

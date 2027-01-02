@@ -10,16 +10,39 @@ tags share the same state.
 
 **Save the state.** KConfig stores JSON in
 `$XDG_STATE_HOME/material-window-staterc` (normally
-`~/.local/state/material-window-staterc`). Each window key has separate entries
-for display and virtual-desktop configurations. The configuration hash includes
-output names, geometry and scale, plus desktop UUIDs and grid dimensions.
-Monitor manufacturer, model and serial number do not affect it, so replacing a
-monitor on the same output with the same geometry and scale preserves the scope.
-The current desktop and desktop names do not affect it. If no entry exists in the new format, the previous hash (including physical
-monitor identity) is tried for the current topology. A valid matching state is
-saved under the new hash. Only after a successful sync is the old State entry
-removed. Existing new-format
-entries take precedence. Migration requires the original monitor identity.
+`~/.local/state/material-window-staterc`). Each application and tag has a `Version=4` entry,
+an optional `PreferredOutput` and one JSON `State` per `Outputs/<role>`.
+The state records the logical `screenSize`, the offset `position` from the
+screen's top left, `desktopIds`, optional `onAllDesktops=true` and optional
+`tile`. Connector names are used only while talking to KWin or reading v3.
+
+**Assign roles.** The first screen in KWin's screen order is `primary`.
+A single screen is always primary. For each secondary, compare its center
+with the primary center. The larger absolute component determines the axis,
+with horizontal taking precedence on a tie. Within each of `left`, `right`,
+`top` and `bottom`, number screens starting at 1 by increasing Euclidean
+distance, breaking ties by horizontal then vertical displacement. Removing
+an inner screen can therefore renumber an outer screen. Coincident centers
+cannot distinguish roles. Ambiguous secondaries are skipped, as are
+multi-screen layouts without a known primary.
+
+**Choose a screen.** A first save initializes the preference. A deliberate
+move changes it only while the previous preferred role is available. If that
+role disappears, try the saved primary placement, then leave placement to
+KWin. A temporary placement can be saved separately without displacing the
+preference. When screen restoration is disabled, use the role KWin chose and
+leave the preference alone.
+
+**Handle size changes.** If the logical dimensions differ, let KWin place
+floating windows on the selected screen. Compatible native tiles still use
+their saved proportions. Preserve the old placement until a manual adjustment.
+There is only one entry per role, independent of hardware, scale and desktop grid.
+
+**Migrate v3.** When the old configuration matches, try the connector and
+scale hash from master, then the hardware-specific hash from 26.12.29.
+Resolve the old output name to its current role and subtract the original
+`outputPosition` from the absolute position. Keep existing role data and
+preferences. Delete a migrated entry only after a successful sync.
 
 State is written synchronously when a window closes and before configuration
 changes relocate windows. Configuration snapshots collect all window states
@@ -81,7 +104,7 @@ independently.
   disabling restoration cancels this deferred step.
   Custom tiling requires a compatible layout.
   The screen and desktop options are independent:
-  **Remember the screen where the window was last closed** is on by default;
+  **Remember the monitor for each window** is on by default;
   when off, placement uses the screen KWin chose for the new window.
   **Remember the virtual desktop where the window was last closed** is off by
   default; when on, it restores membership (including all desktops), switches
@@ -95,7 +118,7 @@ independently.
   its initial dimensions match a live tiled sibling and the normal size is
   unambiguous. App-requested maximization and fullscreen take precedence;
   maximized, fullscreen and minimized states are not persisted.
-- **Placement:** positions are translated relative to the saved screen origin
+- **Placement:** positions are relative to the selected screen origin
   and constrained to the available work area. Oversized windows keep their size;
   placement may extend outside the work area to keep their center on the selected
   screen rather than transferring them to an adjacent screen. Floating window positions are
@@ -114,12 +137,8 @@ independently.
   sibling's normal size, keeping KWin's position unless a small adjustment is
   needed to stay on the same screen. The first window in each group uses
   its saved state. The additional window's placement is tracked and saved normally.
-- **Disconnected screens:** automatic relocation to a remaining screen preserves
-  the old configuration's placement. An interactive move or resize afterwards
-  also updates the preceding configuration at closure or the next configuration
-  change, provided the destination screen existed there. Reconnecting the
-  original layout then uses that deliberate placement. Automatic geometry
-  changes and activation alone do not count as user intervention.
+- **Disconnected screens:** the pre-change snapshot uses the old roles.
+  Subsequent manual moves affect only the current role.
 - **Shared identity and failures:** normally, the last closed window supplies
   the shared state. A failed restoration protects pre-existing data, including
   a tile that could not be restored. Interactive movement/resizing cancels
@@ -129,8 +148,8 @@ independently.
   application and tag within a specific configuration. A retry that discovers
   a sibling cannot transfer KWin’s initial placement permission to another
   identity or configuration.
-- **Desktop identity:** deleted and recreated desktops receive new UUIDs and
-  therefore form a different configuration, even with identical names.
+- **Desktop identity:** restore surviving desktop UUIDs. If none survive, keep
+  KWin’s desktop. Changing the grid does not invalidate role placements.
 
 When desktop restoration is enabled, a temporary minimization guard prevents
 initial activation from moving an off-desktop window to the current desktop. Removing it can lose a concurrent
